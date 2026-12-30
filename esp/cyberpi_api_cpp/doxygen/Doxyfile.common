@@ -1,0 +1,7 @@
+# CyberPi + mBot2 C++ API の doxygen 設定（英語・日本語で共通の部分）
+# 生成は scripts/gen_cyberpi_api_docs.sh。このフォルダーをカレントにして doxygen を呼ぶ
+# Doxyfile.en・Doxyfile.ja が，C 言語 API の設定（esp/cyberpi_api/doxygen）を読んだ後に読む
+
+INPUT                  = .. .
+OPTIMIZE_OUTPUT_FOR_C  = NO
+OUTPUT_DIRECTORY       = ../../../build/cyberpi_cpp_api_docs

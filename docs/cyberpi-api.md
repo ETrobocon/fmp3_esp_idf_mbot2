@@ -3,6 +3,7 @@
 CyberPi 本体と、mBot2 Shield・超音波センサー・Quad RGB センサーを C 言語から使うための API です。
 ソースは `esp/cyberpi_api/` にあり、`cyberpi_api.h` を 1 つ読み込めば全部使えます。引数の範囲と戻り値は各ヘッダの説明が正本です。ヘッダからは、[英語と日本語の説明書を作れます](#関数の説明書を作るdoxygen)。
 通信の中身は [CyberPi_mBot2_Shield_protocol.md](CyberPi_mBot2_Shield_protocol.md) にあります。
+この上に、LEGO SPIKE の API に似せた [C++ API](cyberpi-cpp-api.md) もあります。
 
 ## 使い方
 
@@ -49,7 +50,7 @@ bash scripts/gen_cyberpi_api_docs.sh        # 英語と日本語の両方
 bash scripts/gen_cyberpi_api_docs.sh ja     # 日本語だけ（en なら英語だけ）
 ```
 
-`build/cyberpi_api_docs/en/index.html` と `build/cyberpi_api_docs/ja/index.html` ができます。トップページから、もう一方の言語へ移れます。
+`build/cyberpi_api_docs/en/index.html` と `build/cyberpi_api_docs/ja/index.html` ができます（C++ API の説明書も一緒に作ります）。トップページから、もう一方の言語へ移れます。
 
 ヘッダを変えるときの決まりです。
 

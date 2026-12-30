@@ -179,6 +179,16 @@
             }
         },
         {
+            "name": "seam-lx6-cyberpi-cpp",
+            "inherits": "seam-lx6-cyberpi-demo",
+            "displayName": "無印ESP32(LX6) seam CyberPi + mBot2 C++ API（SPIKE 風）確認",
+            "description": "LEGO SPIKE の C++ API（spike-rt の libcpp/spike）に似せた，CyberPi + mBot2 の C++ API（esp/cyberpi_api_cpp）を，USB シリアル（UART0 115200bps）から試す確認アプリ（esp/demo_cyberpi/app/cpp_check）。自分のアプリのひな形にもなる。起動時は値を読むだけで，何も動かさない。GOLDEN_STATUS=NO_ABSOLUTE_GOLDEN。使い方は docs/cyberpi-cpp-api.md。",
+            "binaryDir": "${sourceDir}/build/seam-lx6-cyberpi-cpp",
+            "cacheVariables": {
+                "A1_CYBERPI_APP": "cpp_check"
+            }
+        },
+        {
             "name": "seam-s3-m5-wifi",
             "inherits": "seam-base",
             "displayName": "S3(CoreS3) M5 表示＋センサ＋Wi-Fi 合成 seam — 段階1(a)",
@@ -593,6 +603,10 @@
         {
             "name": "seam-lx6-cyberpi-api",
             "configurePreset": "seam-lx6-cyberpi-api"
+        },
+        {
+            "name": "seam-lx6-cyberpi-cpp",
+            "configurePreset": "seam-lx6-cyberpi-cpp"
         },
         {
             "name": "seam-lx6-m5-wifi",

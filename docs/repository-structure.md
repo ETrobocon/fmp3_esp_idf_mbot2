@@ -239,6 +239,7 @@ esp32_s3/                          （本リポジトリ、git管理。2026-07-2
 │   ├── demo_tab5/ demo_cardputer/  #   展示デモのボード別の部分（M5GFX/M5Unified を使う）
 │   ├── demo_cyberpi/               #   同 CyberPi の展示デモと、本体・mBot2 の確認アプリ
 │   ├── cyberpi_api/                #   CyberPi + mBot2 の C API（M5 ライブラリを使わない。説明は docs/cyberpi-api.md。英日の説明書は scripts/gen_cyberpi_api_docs.sh で作る）
+│   ├── cyberpi_api_cpp/            #   その上の C++ API（LEGO SPIKE の C++ API に似せたもの。説明は docs/cyberpi-cpp-api.md）
 │   └── ld/ lib/ debug/             #   ROM ld symlink / 生成lib / デバッグ記録
 ├── m5/                              # M5Unified/M5GFX 統合レイヤ
 │   ├── shim/                       #   OS抽象化シム（M5Unified/M5GFXをFMP3上で動かす土台）

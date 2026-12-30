@@ -398,6 +398,8 @@ extern bool	mbot2_quad_rgb(const mbot2_dev_t *q, uint16_t rgb[MBOT2_QUAD_CH][3])
  * @retval true  A valid reply arrived and the result was stored.
  * @retval false No valid reply within #MBOT2_REPLY_MS, an argument is out of range, or the device has not been found. The result is left unchanged.
  *
+ * @warning For up to about 0.5 s after this call, the other values can be read much smaller than they are, and white as black.
+ *
  * @hwlimited Only that a reply arrives.
  * \~japanese
  * @brief `get_evm_value` の値を読む
@@ -406,6 +408,8 @@ extern bool	mbot2_quad_rgb(const mbot2_dev_t *q, uint16_t rgb[MBOT2_QUAD_CH][3])
  * @param[out] val 各センサーの値。意味は不明
  * @retval true  正しい応答が届き，結果を書き込んだ。
  * @retval false #MBOT2_REPLY_MS 以内に正しい応答がないか，引数が範囲外か，装置が見つかっていない。結果は書き換えない。
+ *
+ * @warning 呼んだ後の約 0.5 秒までの間，ほかの値が実際よりずっと小さく，白が黒と読めることがある。
  *
  * @hwlimited 応答があることだけを確かめた。
  */
@@ -420,6 +424,8 @@ extern bool	mbot2_quad_evm(const mbot2_dev_t *q, uint16_t val[MBOT2_QUAD_CH]);
  * @retval true  A valid reply arrived and the result was stored.
  * @retval false No valid reply within #MBOT2_REPLY_MS, an argument is out of range, or the device has not been found. The result is left unchanged.
  *
+ * @warning For up to about 0.5 s after this call, the other values can be read much smaller than they are, and white as black.
+ *
  * @hwlimited Only that a reply arrives.
  * \~japanese
  * @brief `get_reflect_value` の値を読む
@@ -428,6 +434,8 @@ extern bool	mbot2_quad_evm(const mbot2_dev_t *q, uint16_t val[MBOT2_QUAD_CH]);
  * @param[out] val 各センサーの値。意味は不明
  * @retval true  正しい応答が届き，結果を書き込んだ。
  * @retval false #MBOT2_REPLY_MS 以内に正しい応答がないか，引数が範囲外か，装置が見つかっていない。結果は書き換えない。
+ *
+ * @warning 呼んだ後の約 0.5 秒までの間，ほかの値が実際よりずっと小さく，白が黒と読めることがある。
  *
  * @hwlimited 応答があることだけを確かめた。
  */

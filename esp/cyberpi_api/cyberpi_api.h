@@ -48,6 +48,10 @@
 #ifndef CYBERPI_API_H
 #define CYBERPI_API_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "arm_jog.h"
 #include "audio_dsp.h"
 #include "cyberpi_audio.h"
@@ -61,5 +65,9 @@
 #include "mbot2_sensor.h"
 #include "mbot2_shield.h"
 #include "mbot2_uart.h"
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* CYBERPI_API_H */

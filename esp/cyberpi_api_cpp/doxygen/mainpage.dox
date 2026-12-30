@@ -1,0 +1,119 @@
+/**
+ * \~english
+ * @mainpage
+ *
+ * <a href="../ja/index.html">日本語</a>
+ *
+ * C++ API for CyberPi and mBot2. The class names, the methods and the header names are the same as those of the
+ * <a href="https://github.com/ETrobocon/spike-rt-RasPike-ART/tree/main/drivers/include/libcpp/spike">C++ API for LEGO SPIKE of spike-rt</a>.
+ * The namespace is cyberpi_api instead of `spikeapi`. It is built on the C API (esp/cyberpi_api).
+ *
+ * @section usage Example
+ *
+ * @code{.cpp}
+ * #include "Clock.h"
+ * #include "Motor.h"
+ * #include "UltrasonicSensor.h"
+ *
+ * using namespace cyberpi_api;
+ *
+ * static Motor            left(EPort::PORT_EM1, Motor::EDirection::COUNTERCLOCKWISE);
+ * static Motor            right(EPort::PORT_EM2, Motor::EDirection::CLOCKWISE);
+ * static UltrasonicSensor sonar(EPort::PORT_MBUILD2);
+ * static Clock            timer;
+ *
+ * // Go forward until something comes near. The task needs a priority value of 6 or more
+ * void
+ * main_task(EXINF exinf)
+ * {
+ *     left.setSpeed(180);                     // degrees/s
+ *     right.setSpeed(180);
+ *     for (int32_t mm = 1000; mm > 200; mm = sonar.getDistance()) {
+ *         timer.wait(50 * 1000);              // us
+ *     }                                       // -1 (nothing found or no reply) also ends the loop
+ *     left.stop();
+ *     right.stop();
+ * }
+ * @endcode
+ *
+ * @section rules Rules
+ *
+ * - **Put `INCLUDE("libcpp.cfg");` in the configuration file** and give your tasks a priority value of 6 or more. The start-up stops the motors, finds the devices and creates the global objects before them.
+ * - **Tasks that use floating point need the `TA_FPU` attribute** (cyberpi_api::IMU uses it). Without it an exception occurs.
+ * - **The motors keep turning until they are stopped**, even if the program hangs or CyberPi is reset.
+ * - The methods can be called from two or more tasks on both processors, but not from interrupt handlers.
+ * - Exceptions, RTTI and the standard output (printf, iostream) cannot be used. `new` takes memory from a 32 KB area. If it runs out, the motors are stopped and the kernel ends.
+ * - The methods do not report failures. Check `hasError()` first and cyberpi::getErrorCount() later.
+ *
+ * @section differences Differences from SPIKE
+ *
+ * - The ports are those of the mBot2 Shield: EM1 (left wheel), EM2 (right wheel), S1 to S4 (servos) and mBuild (sensors). See ::EPort.
+ * - There is no ForceSensor class because mBot2 has no such sensor.
+ * - cyberpi_api::ColorSensor uses one of the four sensors of the Quad RGB (R1 unless specified). It can also use all four.
+ * - cyberpi_api::Servo is an addition for the servo ports S1 to S4.
+ * - DC motors, the LED strip, the microphone and so on are used through the C API. See @ref cpp_bridge.
+ *
+ * @section verification Verification
+ *
+ * Each method shows how far it has been confirmed. All hardware checks were made with the same single unit.
+ * See also @ref hwlimited "the list of what was partly confirmed on hardware".
+ *
+ * \~japanese
+ * @mainpage
+ *
+ * <a href="../en/index.html">English</a>
+ *
+ * CyberPi と mBot2 の C++ API です。クラス名・メソッド名・ヘッダの名前は，
+ * <a href="https://github.com/ETrobocon/spike-rt-RasPike-ART/tree/main/drivers/include/libcpp/spike">spike-rt の LEGO SPIKE 用 C++ API</a> と同じです。
+ * 名前空間は，`spikeapi` ではなく cyberpi_api です。C 言語 API（esp/cyberpi_api）の上に作っています。
+ *
+ * @section usage 使い方
+ *
+ * @code{.cpp}
+ * #include "Clock.h"
+ * #include "Motor.h"
+ * #include "UltrasonicSensor.h"
+ *
+ * using namespace cyberpi_api;
+ *
+ * static Motor            left(EPort::PORT_EM1, Motor::EDirection::COUNTERCLOCKWISE);
+ * static Motor            right(EPort::PORT_EM2, Motor::EDirection::CLOCKWISE);
+ * static UltrasonicSensor sonar(EPort::PORT_MBUILD2);
+ * static Clock            timer;
+ *
+ * // 前に物が来るまで進む。タスクの優先度の値は 6 以上にする
+ * void
+ * main_task(EXINF exinf)
+ * {
+ *     left.setSpeed(180);                     // 度/秒
+ *     right.setSpeed(180);
+ *     for (int32_t mm = 1000; mm > 200; mm = sonar.getDistance()) {
+ *         timer.wait(50 * 1000);              // us
+ *     }                                       // -1（物が無い，応答が無い）でも抜ける
+ *     left.stop();
+ *     right.stop();
+ * }
+ * @endcode
+ *
+ * @section rules 決まり
+ *
+ * - **コンフィギュレーションファイルに `INCLUDE("libcpp.cfg");` を書き**，自分のタスクの優先度の値を 6 以上にします。モータの停止，装置の検出，グローバルなオブジェクトの生成が，その前に済みます。
+ * - **浮動小数点を使うタスクには `TA_FPU` 属性が要ります**（ cyberpi_api::IMU も使います）。無いと例外が起きます。
+ * - **モータは止めるまで回り続けます。** プログラムが固まっても，CyberPi をリセットしても止まりません。
+ * - メソッドは，2 つのプロセッサの複数のタスクから呼べます。割込みハンドラからは呼べません。
+ * - 例外，RTTI，標準出力（printf，iostream）は使えません。`new` は 32KB の領域から確保します。足りなくなると，モータを止めてカーネルを終わらせます。
+ * - メソッドは失敗を返しません。はじめに `hasError()` を，後から cyberpi::getErrorCount() を調べます。
+ *
+ * @section differences SPIKE との違い
+ *
+ * - ポートは mBot2 Shield のもので，EM1（左車輪），EM2（右車輪），S1〜S4（サーボ），mBuild（センサー）です。 ::EPort を見てください。
+ * - ForceSensor クラスはありません。mBot2 にそのセンサーが無いためです。
+ * - cyberpi_api::ColorSensor は，Quad RGB の 4 個のうちの 1 個を使います（指定しなければ R1）。4 個すべてを使うこともできます。
+ * - cyberpi_api::Servo は，サーボのポート S1〜S4 のために加えたものです。
+ * - DC モータ，LED テープ，マイクなどは，C 言語 API で使います。 @ref cpp_bridge を見てください。
+ *
+ * @section verification 確かめた範囲
+ *
+ * どこまで確かめたかを，メソッドごとに書いています。実機での確認は，すべて同じ 1 台で行いました。
+ * @ref hwlimited "実機で一部だけ確かめたものの一覧" もあります。
+ */

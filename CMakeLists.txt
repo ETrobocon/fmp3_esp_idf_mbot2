@@ -2026,8 +2026,8 @@ endif()
 #
 option(A1_CYBERPI_DEMO "CyberPi sample1 demo (A1_CHIP=esp32, A1_VARIANT=smp)" OFF)
 set(A1_CYBERPI_APP "cyberpi_sample1" CACHE STRING
-    "CyberPi app: cyberpi_sample1 (demo) | mbot2_motor (mBot2 Shield motor check) | audio_check (speaker and microphone check) | api_check (all C API functions)")
-set_property(CACHE A1_CYBERPI_APP PROPERTY STRINGS cyberpi_sample1 mbot2_motor audio_check api_check)
+    "CyberPi app: cyberpi_sample1 (demo) | mbot2_motor (mBot2 Shield motor check) | audio_check (speaker and microphone check) | api_check (all C API functions) | cpp_check (C++ API, SPIKE style)")
+set_property(CACHE A1_CYBERPI_APP PROPERTY STRINGS cyberpi_sample1 mbot2_motor audio_check api_check cpp_check)
 set(A1_CYBERPI_SELFTEST_KEYS "" CACHE STRING "CyberPi demo self-test: keys pushed into port 2 after boot")
 set(A1_CYBERPI_NC_STALL_AFTER_MS "" CACHE STRING "CyberPi demo test: stop feeding the watchdog after N ms")
 option(A1_CYBERPI_ALLOW_NO_BOARD "CyberPi demo test: keep running without the LCD and buttons (QEMU)" OFF)
@@ -2037,8 +2037,8 @@ if(A1_CYBERPI_DEMO)
             "（指定 chip=${A1_CHIP} variant=${A1_VARIANT}）")
     endif()
     #  アプリは固定（下の smp 分岐の既定値より先に決める）
-    if(NOT A1_CYBERPI_APP MATCHES "^(cyberpi_sample1|mbot2_motor|audio_check|api_check)$")
-        message(FATAL_ERROR "A1_CYBERPI_APP=${A1_CYBERPI_APP} は未対応（cyberpi_sample1 | mbot2_motor | audio_check | api_check）")
+    if(NOT A1_CYBERPI_APP MATCHES "^(cyberpi_sample1|mbot2_motor|audio_check|api_check|cpp_check)$")
+        message(FATAL_ERROR "A1_CYBERPI_APP=${A1_CYBERPI_APP} は未対応（cyberpi_sample1 | mbot2_motor | audio_check | api_check | cpp_check）")
     endif()
     set(A1_APP     ${A1_CYBERPI_APP})
     set(A1_APPDIR  ${CMAKE_SOURCE_DIR}/esp/demo_cyberpi/app/${A1_CYBERPI_APP})
@@ -2391,6 +2391,10 @@ else()
     if(A1_CYBERPI_DEMO)
         #  cfg が INCLUDE("sample1.cfg") と sample1.h を引く
         list(APPEND FMP3_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/fmp3/fmp3_core/sample)
+        if(A1_CYBERPI_APP STREQUAL "cpp_check")
+            #  cfg が INCLUDE("libcpp.cfg") を引く
+            list(APPEND FMP3_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/esp/cyberpi_api_cpp/src)
+        endif()
     endif()
     #  2026-08-05（段12）: shim probe（smp variant）は INCLUDE("esp_shim.cfg")
     #    を解決する必要がある。opt-in の実験ビルド専用で、既定では効かない。
@@ -3332,7 +3336,7 @@ else()
                 ${R}/esp/cyberpi_api/cyberpi_audio.c
                 ${R}/esp/cyberpi_api/audio_dsp.c
                 ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
-        elseif(A1_CYBERPI_APP STREQUAL "api_check")
+        elseif(A1_CYBERPI_APP MATCHES "^(api_check|cpp_check)$")
             #  C 言語 API（cyberpi_api.h）の全ソース。自分のアプリでも同じ並びを使う
             list(APPEND _seam_srcs
                 ${R}/fmp3/fmp3_core/syssvc/serial.c
@@ -3355,6 +3359,13 @@ else()
                 ${R}/esp/cyberpi_api/line_follow.c
                 ${R}/esp/cyberpi_api/arm_jog.c
                 ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
+            if(A1_CYBERPI_APP STREQUAL "cpp_check")
+                #  アプリは C++（下の cyberpi_cxx に入れる）。スピーカーのアンプの切替えだけ，
+                #  C++ API の排他を通す関数に付け替える（ソースは無改変）。
+                list(REMOVE_ITEM _seam_srcs ${A1_APPDIR}/${A1_APP}.c)
+                set_source_files_properties(${R}/esp/cyberpi_api/cyberpi_audio.c
+                    PROPERTIES COMPILE_DEFINITIONS "cyberpi_amp=libcpp_cyberpi_amp")
+            endif()
         else()
             list(APPEND _seam_srcs
                 ${R}/fmp3/fmp3_core/sample/sample1.c
@@ -3583,6 +3594,34 @@ if(A1_M5_WIFI)
     set(A1_CONSUMER_OBJS_GENEX "${A1_CONSUMER_OBJS_GENEX};$<TARGET_OBJECTS:seam_wifi_objs>")
 endif()
 set(A1_CONSUMER_DEPS seam_objs seam_start)
+
+#
+#  CyberPi の C++ API（esp/cyberpi_api_cpp。SPIKE の C++ API に似せたもの）と，それを使うアプリ。
+#  コンストラクタの表（.ctors）を集める esp32_xip_m5.ld でリンクする（下の A1_LINK_ARGS）。
+#
+if(A1_CYBERPI_DEMO AND A1_CYBERPI_APP STREQUAL "cpp_check")
+    enable_language(CXX)
+    add_library(cyberpi_cxx OBJECT
+        ${A1_APPDIR}/${A1_APP}.cpp
+        ${R}/esp/cyberpi_api_cpp/src/libcpp.cpp
+        ${R}/esp/cyberpi_api_cpp/src/libcpp_rt.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_ColorSensor.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_Display.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_Hub.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_IMU.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_Motor.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_Servo.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_Speaker.cpp
+        ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_UltrasonicSensor.cpp)
+    target_link_libraries(cyberpi_cxx PRIVATE seam_common)
+    target_include_directories(cyberpi_cxx PRIVATE
+        ${A1_APPDIR} ${R}/esp/cyberpi_api_cpp ${R}/esp/cyberpi_api_cpp/src)
+    target_compile_options(cyberpi_cxx PRIVATE
+        -Wextra -fno-exceptions -fno-rtti -fno-threadsafe-statics -std=gnu++17)
+    add_dependencies(cyberpi_cxx generate_cfg_gen_files)
+    set(A1_CONSUMER_OBJS_GENEX "${A1_CONSUMER_OBJS_GENEX};$<TARGET_OBJECTS:cyberpi_cxx>")
+    list(APPEND A1_CONSUMER_DEPS cyberpi_cxx)
+endif()
 
 #  --- M5（1-4）: C++ ランタイム最小セット + M5 アプリ C++ を別 OBJECT lib で
 #      C++ フラグ（-fno-exceptions -fno-rtti -fno-threadsafe-statics -std=gnu++17）で
@@ -4787,6 +4826,10 @@ elseif(A1_VARIANT STREQUAL "m5")
             "-DA1_ROMLDS_OVERRIDE=esp32.rom.ld@@esp32.rom.api.ld@@esp32.rom.libc-funcs.ld@@esp32.rom.libgcc.ld@@esp32.rom.newlib-data.ld@@esp32.rom.newlib-nano.blexip.ld")
     endif()
     list(APPEND A1_XIP_DEPS ${_m5_xip_ld} ${_m5_periphld})
+endif()
+if(TARGET cyberpi_cxx)
+    set(A1_LINK_ARGS -DA1_XIP_LD_OVERRIDE=${R}/fmp3/target/esp32_devkitc_gcc/esp32_xip_m5.ld)
+    list(APPEND A1_XIP_DEPS ${R}/fmp3/target/esp32_devkitc_gcc/esp32_xip_m5.ld)
 endif()
 
 #  ---- ソース／リンカスクリプトの依存（chip 共通で列挙。存在するものだけ載せる）----

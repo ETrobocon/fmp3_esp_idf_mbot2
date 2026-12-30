@@ -1,0 +1,8 @@
+# 英語版（コメントのうち \~english の部分を使う）
+@INCLUDE_PATH          = ../../cyberpi_api/doxygen
+@INCLUDE               = Doxyfile.en
+@INCLUDE_PATH          = .
+@INCLUDE               = Doxyfile.common
+PROJECT_NAME           = "CyberPi + mBot2 C++ API"
+
+ALIASES               += hosttested="@par Verification^^Confirmed only by host unit tests, not on hardware."

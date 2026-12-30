@@ -1529,3 +1529,16 @@ CyberPi と同じで、`app_xip.bin` だけを差し替える。液晶にマイ�
   前の検出への古い返事を読んで、センサーに ID が付かないまま終わり、距離を読めなかった（`probe` を 3 回くり返して直ったことを確認）。
 - **未確認**: モータの固定（`mbot2_motor_lock`）、サーボのパルス幅の指定、
   S1・S2、LED テープ、DC モータに物をつないだ動作。関数ごとの一覧は `docs/cyberpi-api.md`。
+
+### CyberPi + mBot2 の C++ API（2026-12-30 追記）— 実機動作（1 台、一部は未確認）
+
+C 言語 API の上に、spike-rt の LEGO SPIKE 用 C++ API（`libcpp/spike`）に似せた API を作った（`esp/cyberpi_api_cpp/`）。
+使い方、SPIKE との違い、確認範囲は `docs/cyberpi-cpp-api.md`。確認アプリの preset は `seam-lx6-cyberpi-cpp`（2 コア）で、
+書込み手順は上の CyberPi と同じ（`app_xip.bin` だけを差し替える）。
+
+- 確認の途中で、**LX6 の 2 コア構成のシステム時刻が 2^32µs ずつ先へ飛ぶ**ことが分かった。起動時に合わせたコア間の時刻に
+  1µs 未満のずれが残り、`get_tim()` がわずかな逆行を 32 ビットの一周と見なして `systim_offset` を進める
+  （`fmp3/fmp3_core/kernel/time_event.c` の `update_current_evttim()`）。両コアから `get_tim()` を 5 秒読み続けると、
+  約 143 万回のうち 125 万回で飛んだ。
+- C++ API は `fch_hrt()` から自分で時刻を作って避けた（同じ条件で 0 回）。**カーネル移植部は直していない**ので、
+  2 コア構成で `get_tim()` を使うほかのアプリでは起こりうる。同じ方式で時刻を合わせる ESP32-S3 は確かめていない。

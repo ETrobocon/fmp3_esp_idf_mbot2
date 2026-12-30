@@ -42,8 +42,15 @@ M5GFX="$(cd "$CON/../../m5/M5GFX/src" 2>/dev/null && pwd || true)"
 if [ -f "$M5GFX/lgfx/Fonts/glcdfont.h" ]; then
 	CFLAGS="$CFLAGS -I$API -I$CY -I$M5GFX" run test_cyberpi_board "$HERE/test_cyberpi_board.c" \
 		"$HERE/fake_cyberpi.c" "$API/cyberpi_i2c.c" "$API/cyberpi_board.c" "$API/cyberpi_imu.c" "$API/cyberpi_lcd.c" "$CY/cmd_picker.c" -lm
+	#  C++ API は，カーネルの偽物（cpp_host/）と一緒に C++ でコンパイルする
+	CPP="$(cd "$CON/../cyberpi_api_cpp" && pwd)"
+	for f in neurons audio_dsp; do
+		$CC $CFLAGS -I"$API" -c -o "$OUT/cpp_$f.o" "$API/$f.c" || fail=1
+	done
+	CC="${HOSTCXX:-g++}" CFLAGS="-std=gnu++17 -Wall -Wextra -Werror -O0 -g -I$HERE/cpp_host -I$CPP -I$CPP/src -I$API -I$M5GFX" \
+		run test_cyberpi_cpp "$HERE/test_cyberpi_cpp.cpp" "$CPP"/src/*.cpp "$OUT/cpp_neurons.o" "$OUT/cpp_audio_dsp.o"
 else
-	echo "FAIL: test_cyberpi_board（m5/M5GFX が未取得: git submodule update --init m5/M5GFX）"; fail=1
+	echo "FAIL: test_cyberpi_board・test_cyberpi_cpp（m5/M5GFX が未取得: git submodule update --init m5/M5GFX）"; fail=1
 fi
 
 if [ $fail -eq 0 ]; then echo "ALL PASS"; exit 0; fi
