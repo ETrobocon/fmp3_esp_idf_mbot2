@@ -25,7 +25,11 @@
 /*
  * 起動メッセージのターゲットシステム名
  */
+#ifdef TOPPERS_BOARD_CYBERPI
+#define TARGET_NAME "CyberPi (ESP32)"
+#else /* TOPPERS_BOARD_CYBERPI */
 #define TARGET_NAME "ESP32-S3-DevKitC-1"
+#endif /* TOPPERS_BOARD_CYBERPI */
 
 /*
  * シリアルインタフェースドライバを実行するクラス

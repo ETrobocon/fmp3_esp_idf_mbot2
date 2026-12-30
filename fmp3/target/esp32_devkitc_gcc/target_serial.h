@@ -38,6 +38,10 @@
  */
 #undef TNUM_PORT
 #define TNUM_PORT		1
+#ifdef A1_TNUM_PORT_OVERRIDE		/* CyberPi sample1 デモ: 仮想コンソールのポート 2 を足す */
+#undef TNUM_PORT
+#define TNUM_PORT		A1_TNUM_PORT_OVERRIDE
+#endif /* A1_TNUM_PORT_OVERRIDE */
 
 /*
  *  UART0/USJを配線するCPU割込み番号と割込み属性

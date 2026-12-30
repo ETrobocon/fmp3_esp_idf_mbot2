@@ -14,9 +14,28 @@ export PATH="$(ls -d "$HOME"/tools/espressif/tools/xtensa-esp-elf/esp-14*/xtensa
 export IDF_PATH="$ESPIDF"
 export IDF_TOOLS_PATH="$HOME/tools/espressif"
 PROJ="$REPO/esp/boot/seam_s3"
+#  フラッシュ容量（2026-12-28 追加。CyberPi は 8MB）。既定 4MB は従来と同じ手順・
+#  同じ出力先（build/）。4MB 以外は build_seam_s3_bootloader_esp32s3.sh と同じく
+#  出力先と sdkconfig を build_<size>/ と build_<size>.cfg/ へ分け，既存の build/ と
+#  sdkconfig を一切触らない。
+FLASH_SIZE="${FLASH_SIZE:-4MB}"
 cd "$PROJ"
 . "$IDF_PATH/export.sh"
-idf.py set-target esp32
-idf.py bootloader partition-table
+if [ "$FLASH_SIZE" = "4MB" ]; then
+    idf.py set-target esp32
+    idf.py bootloader partition-table
+    B=build
+else
+    B="build_${FLASH_SIZE}"
+    #  上書き用の defaults はビルドディレクトリの外に置く（idf.py は CMake の
+    #  ビルドディレクトリでない所に余計なファイルがあると作業を拒む）。
+    C="$PROJ/build_${FLASH_SIZE}.cfg"
+    mkdir -p "$C"
+    printf 'CONFIG_ESPTOOLPY_FLASHSIZE_4MB=n\nCONFIG_ESPTOOLPY_FLASHSIZE_%s=y\n' "$FLASH_SIZE" > "$C/sdkconfig.flashsize"
+    idf.py -B "$B" -D IDF_TARGET=esp32 -D SDKCONFIG="$C/sdkconfig" \
+        -D SDKCONFIG_DEFAULTS="$PROJ/sdkconfig.defaults;$C/sdkconfig.flashsize" \
+        bootloader partition-table
+    grep -E '^CONFIG_ESPTOOLPY_FLASHSIZE_' "$C/sdkconfig"
+fi
 echo "=== artifacts ==="
-ls -l build/bootloader/bootloader.bin build/partition_table/partition-table.bin
+ls -l "$B/bootloader/bootloader.bin" "$B/partition_table/partition-table.bin"

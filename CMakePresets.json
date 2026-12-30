@@ -132,6 +132,43 @@
             }
         },
         {
+            "name": "seam-lx6-cyberpi-demo",
+            "inherits": "seam-base",
+            "displayName": "無印ESP32(LX6) seam CyberPi sample1 デモ（2 コア・ジョイスティック入力）",
+            "description": "Makeblock CyberPi（ESP32-WROVER-B）の sample1 デモ・2 コア。128x128 液晶の上 14 行に sample1 の出力（シリアルポート 2＝仮想コンソール esp/console），下 2 行にコマンド選択（ジョイスティックで選び A で送る）。USB シリアル（UART0 115200bps）からも見え，打てる。M5 ライブラリは使わない（esp/demo_cyberpi）。bootloader は FLASH_SIZE=8MB bash esp/boot/build_seam_s3_bootloader_esp32.sh。GOLDEN_STATUS=NO_ABSOLUTE_GOLDEN（基準機で採取していない）。実機の確認範囲は docs/status.md。",
+            "binaryDir": "${sourceDir}/build/seam-lx6-cyberpi-demo",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchain-xtensa-esp32.cmake",
+                "A1_CHIP": "esp32",
+                "A1_VARIANT": "smp",
+                "A1_CYBERPI_DEMO": "ON",
+                "A1_CYBERPI_APP": "cyberpi_sample1",
+                "A1_CYBERPI_SELFTEST_KEYS": "",
+                "A1_CYBERPI_NC_STALL_AFTER_MS": "",
+                "A1_CYBERPI_ALLOW_NO_BOARD": "OFF"
+            }
+        },
+        {
+            "name": "seam-lx6-cyberpi-motor",
+            "inherits": "seam-lx6-cyberpi-demo",
+            "displayName": "無印ESP32(LX6) seam CyberPi + mBot2 Shield モータ・センサー確認・ライントレース",
+            "description": "mBot2 Shield のエンコーダモータを USB シリアル（UART0 115200bps）の命令で短時間だけ回し，角度と速度を読む確認アプリ（esp/demo_cyberpi/app/mbot2_motor）。起動しただけでは回さない。A ボタンで走行試験（30・45・60rpm）を行い，結果を液晶に出す（USB を外して使える）。ジョイスティックを押し込むと白地の黒線を追って走る。MENU でロボットアーム（サーボ S3・S4）の手動操作に入る。液晶の一番下の行に超音波センサーの距離，中ほどに Quad RGB センサーとモーションセンサー，一番上に光センサーの値を出す。GOLDEN_STATUS=NO_ABSOLUTE_GOLDEN。使い方と実機の確認範囲は docs/status.md。",
+            "binaryDir": "${sourceDir}/build/seam-lx6-cyberpi-motor",
+            "cacheVariables": {
+                "A1_CYBERPI_APP": "mbot2_motor"
+            }
+        },
+        {
+            "name": "seam-lx6-cyberpi-audio",
+            "inherits": "seam-lx6-cyberpi-demo",
+            "displayName": "無印ESP32(LX6) seam CyberPi スピーカー・マイク確認",
+            "description": "CyberPi 内蔵のスピーカーとマイクの確認アプリ（esp/demo_cyberpi/app/audio_check）。A ボタンで，鳴らした音をマイクで拾って周波数を照合する。B ボタンで 2 秒録音して再生する。USB シリアル（UART0 115200bps）からも同じことができる。GOLDEN_STATUS=NO_ABSOLUTE_GOLDEN。使い方と実機の確認範囲は docs/status.md。",
+            "binaryDir": "${sourceDir}/build/seam-lx6-cyberpi-audio",
+            "cacheVariables": {
+                "A1_CYBERPI_APP": "audio_check"
+            }
+        },
+        {
             "name": "seam-s3-m5-wifi",
             "inherits": "seam-base",
             "displayName": "S3(CoreS3) M5 表示＋センサ＋Wi-Fi 合成 seam — 段階1(a)",
@@ -530,6 +567,18 @@
         {
             "name": "seam-lx6-btclassic-spp",
             "configurePreset": "seam-lx6-btclassic-spp"
+        },
+        {
+            "name": "seam-lx6-cyberpi-demo",
+            "configurePreset": "seam-lx6-cyberpi-demo"
+        },
+        {
+            "name": "seam-lx6-cyberpi-motor",
+            "configurePreset": "seam-lx6-cyberpi-motor"
+        },
+        {
+            "name": "seam-lx6-cyberpi-audio",
+            "configurePreset": "seam-lx6-cyberpi-audio"
         },
         {
             "name": "seam-lx6-m5-wifi",

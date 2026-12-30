@@ -2019,6 +2019,50 @@ if(A1_VARIANT STREQUAL "m5" AND A1_M5_APP STREQUAL "cardputer")
         list(APPEND A1_EXTRA_DEFS DEMO_NC_KBD_RESET=1)
     endif()
 endif()
+#
+#  CyberPi（Makeblock、ESP32-WROVER-B）sample1 デモ。smp variant のアプリとソースを
+#  差し替える opt-in（既定 OFF）。esp/demo_cyberpi に M5 非依存の C のドライバを持つ
+#  ——LCD の D/C 線が I2C エキスパンダの先に在り，M5GFX の Bus_SPI が使えないため。
+#
+option(A1_CYBERPI_DEMO "CyberPi sample1 demo (A1_CHIP=esp32, A1_VARIANT=smp)" OFF)
+set(A1_CYBERPI_APP "cyberpi_sample1" CACHE STRING
+    "CyberPi app: cyberpi_sample1 (demo) | mbot2_motor (mBot2 Shield motor check) | audio_check (speaker and microphone check)")
+set_property(CACHE A1_CYBERPI_APP PROPERTY STRINGS cyberpi_sample1 mbot2_motor audio_check)
+set(A1_CYBERPI_SELFTEST_KEYS "" CACHE STRING "CyberPi demo self-test: keys pushed into port 2 after boot")
+set(A1_CYBERPI_NC_STALL_AFTER_MS "" CACHE STRING "CyberPi demo test: stop feeding the watchdog after N ms")
+option(A1_CYBERPI_ALLOW_NO_BOARD "CyberPi demo test: keep running without the LCD and buttons (QEMU)" OFF)
+if(A1_CYBERPI_DEMO)
+    if(NOT (A1_CHIP STREQUAL "esp32" AND A1_VARIANT STREQUAL "smp"))
+        message(FATAL_ERROR "A1_CYBERPI_DEMO は A1_CHIP=esp32・A1_VARIANT=smp のみ"
+            "（指定 chip=${A1_CHIP} variant=${A1_VARIANT}）")
+    endif()
+    #  アプリは固定（下の smp 分岐の既定値より先に決める）
+    if(NOT A1_CYBERPI_APP MATCHES "^(cyberpi_sample1|mbot2_motor|audio_check)$")
+        message(FATAL_ERROR "A1_CYBERPI_APP=${A1_CYBERPI_APP} は未対応（cyberpi_sample1 | mbot2_motor | audio_check）")
+    endif()
+    set(A1_APP     ${A1_CYBERPI_APP})
+    set(A1_APPDIR  ${CMAKE_SOURCE_DIR}/esp/demo_cyberpi/app/${A1_CYBERPI_APP})
+    set(A1_APP_CFG ${A1_CYBERPI_APP})
+    #  esp32/smp の golden（test_int1）とは別物なので，下の汚染 assert の対象から外す
+    set(_a1_is_golden OFF)
+    list(APPEND A1_EXTRA_DEFS TOPPERS_BOARD_CYBERPI)
+    if(A1_CYBERPI_APP STREQUAL "cyberpi_sample1")
+        #  sample1 とログタスクは仮想コンソール（ポート 2）を使う
+        list(APPEND A1_EXTRA_DEFS A1_TNUM_PORT_OVERRIDE=2 TASK_PORTID=2 LOGTASK_PORTID=2)
+    endif()
+    if(NOT "${A1_CYBERPI_SELFTEST_KEYS}" STREQUAL "")
+        list(APPEND A1_EXTRA_DEFS DEMO_SELFTEST_KEYS="${A1_CYBERPI_SELFTEST_KEYS}")
+    endif()
+    if(NOT "${A1_CYBERPI_NC_STALL_AFTER_MS}" STREQUAL "")
+        list(APPEND A1_EXTRA_DEFS DEMO_NC_STALL_AFTER_MS=${A1_CYBERPI_NC_STALL_AFTER_MS})
+    endif()
+    if(A1_CYBERPI_ALLOW_NO_BOARD)
+        list(APPEND A1_EXTRA_DEFS DEMO_ALLOW_NO_BOARD=1)
+    endif()
+elseif(A1_CYBERPI_ALLOW_NO_BOARD OR NOT "${A1_CYBERPI_SELFTEST_KEYS}" STREQUAL ""
+        OR NOT "${A1_CYBERPI_NC_STALL_AFTER_MS}" STREQUAL "")
+    message(FATAL_ERROR "A1_CYBERPI_* は A1_CYBERPI_DEMO=ON と併用すること。")
+endif()
 if(_a1_is_golden AND NOT "${A1_EXTRA_DEFS}" STREQUAL "${_a1_expect_defs}")
     if(A1_ALLOW_NONGOLDEN)
         message(WARNING
@@ -2343,6 +2387,10 @@ else()
                                           ${CMAKE_SOURCE_DIR}/esp/console
                                           ${CMAKE_SOURCE_DIR}/esp/demo_cardputer)
         endif()
+    endif()
+    if(A1_CYBERPI_DEMO)
+        #  cfg が INCLUDE("sample1.cfg") と sample1.h を引く
+        list(APPEND FMP3_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/fmp3/fmp3_core/sample)
     endif()
     #  2026-08-05（段12）: shim probe（smp variant）は INCLUDE("esp_shim.cfg")
     #    を解決する必要がある。opt-in の実験ビルド専用で、既定では効かない。
@@ -2774,6 +2822,12 @@ else()
         #  quoted include するため（2026-08-01 に旧 m5_diag.c から分離、
         #  実体は m5/shim/）。
         target_include_directories(seam_common INTERFACE ${R}/m5/shim)
+    endif()
+    if(A1_CYBERPI_DEMO)
+        #  M5GFX はフォントのヘッダ 1 本（lgfx/Fonts/glcdfont.h）だけを借りる
+        target_include_directories(seam_common INTERFACE
+            ${R}/esp/demo_cyberpi ${R}/esp/demo_cyberpi/logo ${R}/esp/console
+            ${R}/fmp3/fmp3_core/sample ${R}/m5/M5GFX/src)
     endif()
 endif()
 
@@ -3237,6 +3291,69 @@ else()
         ${R}/fmp3/fmp3_core/library/strerror.c
         ${R}/fmp3/test_ovr/sio_cbr_stub.c
         ${R}/fmp3/test_ovr/rand_stub.c)
+    if(A1_CYBERPI_DEMO)
+        #  テスト用の 3 本を外し，実シリアルドライバ・仮想コンソール・ボード層を足す
+        list(REMOVE_ITEM _seam_srcs
+            ${R}/fmp3/fmp3_core/syssvc/test_svc.c
+            ${R}/fmp3/test_ovr/sio_cbr_stub.c
+            ${R}/fmp3/test_ovr/rand_stub.c)
+        if(A1_CYBERPI_APP STREQUAL "mbot2_motor")
+            #  mBot2 Shield のモータ確認。シリアルは UART0 だけなので仮想コンソールは要らない
+            list(APPEND _seam_srcs
+                ${R}/fmp3/fmp3_core/syssvc/serial.c
+                ${R}/fmp3/fmp3_core/syssvc/serial_cfg.c
+                ${R}/fmp3/fmp3_core/syssvc/logtask.c
+                ${R}/fmp3/arch/xtensa_gcc/esp32/chip_serial_sio.c
+                ${R}/esp/demo_cyberpi/cyberpi_port.c
+                ${R}/esp/demo_cyberpi/cyberpi_i2c.c
+                ${R}/esp/demo_cyberpi/cyberpi_board.c
+                ${R}/esp/demo_cyberpi/cyberpi_lcd.c
+                ${R}/esp/demo_cyberpi/neurons.c
+                ${R}/esp/demo_cyberpi/mbot2_uart.c
+                ${R}/esp/demo_cyberpi/mbot2_shield.c
+                ${R}/esp/demo_cyberpi/line_follow.c
+                ${R}/esp/demo_cyberpi/arm_jog.c
+                ${R}/esp/demo_cyberpi/cyberpi_imu.c
+                ${R}/esp/demo_cyberpi/cyberpi_light.c
+                ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
+        elseif(A1_CYBERPI_APP STREQUAL "audio_check")
+            #  スピーカーとマイクの確認。シリアルは UART0 だけ
+            list(APPEND _seam_srcs
+                ${R}/fmp3/fmp3_core/syssvc/serial.c
+                ${R}/fmp3/fmp3_core/syssvc/serial_cfg.c
+                ${R}/fmp3/fmp3_core/syssvc/logtask.c
+                ${R}/fmp3/arch/xtensa_gcc/esp32/chip_serial_sio.c
+                ${R}/esp/demo_cyberpi/cyberpi_port.c
+                ${R}/esp/demo_cyberpi/cyberpi_i2c.c
+                ${R}/esp/demo_cyberpi/cyberpi_board.c
+                ${R}/esp/demo_cyberpi/cyberpi_lcd.c
+                ${R}/esp/demo_cyberpi/cyberpi_audio.c
+                ${R}/esp/demo_cyberpi/audio_dsp.c
+                ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
+        else()
+            list(APPEND _seam_srcs
+                ${R}/fmp3/fmp3_core/sample/sample1.c
+                ${R}/fmp3/fmp3_core/syssvc/serial.c
+                ${R}/fmp3/fmp3_core/syssvc/serial_cfg.c
+                ${R}/fmp3/fmp3_core/syssvc/logtask.c
+                ${R}/fmp3/arch/xtensa_gcc/esp32/chip_serial_sio.c
+                ${R}/esp/console/console_sio.c
+                ${R}/esp/console/sio_mux.c
+                ${R}/esp/console/term_model.c
+                ${R}/esp/demo_cyberpi/cyberpi_port.c
+                ${R}/esp/demo_cyberpi/cyberpi_i2c.c
+                ${R}/esp/demo_cyberpi/cyberpi_board.c
+                ${R}/esp/demo_cyberpi/cyberpi_lcd.c
+                ${R}/esp/demo_cyberpi/cmd_picker.c
+                ${R}/esp/demo_cyberpi/demo_restart_esp32.c
+                ${R}/esp/demo_cyberpi/logo/logo_cyp_rgb565.c)
+            #  チップ SIO（ポート 1・UART0）の 6 関数を chip_sio_* へ付け替え，
+            #  esp/console/sio_mux.c が振り分ける（Cardputer デモと同じ。ソースは無改変）。
+            set_source_files_properties(${R}/fmp3/arch/xtensa_gcc/esp32/chip_serial_sio.c
+                PROPERTIES COMPILE_DEFINITIONS
+                "sio_opn_por=chip_sio_opn_por;sio_cls_por=chip_sio_cls_por;sio_snd_chr=chip_sio_snd_chr;sio_rcv_chr=chip_sio_rcv_chr;sio_ena_cbr=chip_sio_ena_cbr;sio_dis_cbr=chip_sio_dis_cbr")
+        endif()
+    endif()
     #  seam_s3_appdesc.o は S3 だけ（LX6 は app_desc チェックが無い）
     if(A1_HAS_APPDESC)
         list(APPEND _seam_srcs ${R}/esp/boot/seam_s3_appdesc.c)

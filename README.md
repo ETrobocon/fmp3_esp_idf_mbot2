@@ -55,6 +55,14 @@ shim（`esp/shim/`）はアーキテクチャに依存せず、Xtensa と RISC-V
 | M5Stack 対応（M5GFX/M5Unified・LCD・タッチ・SD/FAT・音声） | 実機動作 | S3（CoreS3 ほか）・LX6（Core Basic）。P4 の Tab5 は表示・タッチ・M5Unified の一部 |
 | M5Stack カメラ | **未決** | 実害判定が `INSUFFICIENT_POWER` で中断し、**棄却も昇格もされていない**（`docs/status.md` の項目 `LM-C-5`） |
 | sample1 の展示デモ | 実機動作 | Tab5（`seam-p4-tab5-demo`／`-smp`）と Cardputer ADV（`seam-s3-cardputer-demo`）。PC なしで画面とキーボードから操作できる |
+| sample1 の展示デモ（Makeblock CyberPi） | 実機動作 | LX6（`seam-lx6-cyberpi-demo`、2 コア）。1 台で確認。液晶とジョイスティックで PC なしに操作できる。連続動作は 60 秒まで |
+| mBot2 Shield のエンコーダモータ | 実機動作（一部） | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、60rpm・1 秒までの前進と後進、20rpm の旋回、角度・速度の読出しまで |
+| mBot2 の超音波センサー | 実機動作 | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、液晶の距離表示が実際の距離と合うことを確認 |
+| mBot2 の Quad RGB センサー | 実機動作（読取り） | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、白黒・線からのずれの向き・色の判別を確認。これを使ったライントレース走行も動作（30rpm 基準） |
+| mBot2 のロボットアーム（サーボ 2 個） | 実機動作 | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、Shield の S4（腕の上下）と S3（手先の開閉）をジョイスティックで操作。物をつかむ動作は未確認 |
+| CyberPi 内蔵のモーションセンサー | 実機動作 | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、加速度・角速度の向き、前後左右の傾き、水平に 90° 回したときの角度を確認 |
+| CyberPi 内蔵の光センサー | 実機動作 | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、手で覆うと 0、部屋の明かりで約 20〜65、スマートフォンのライトで 4094 になることを確認（照度への換算はしない） |
+| CyberPi 内蔵のスピーカーとマイク | 実機動作 | LX6（`seam-lx6-cyberpi-audio`、2 コア）。1 台で、500〜3000Hz の音を鳴らしてマイクで検出。2 秒の録音と再生も動作（音質は未評価） |
 
 ### SMP について（過大に読まないための但し書き）
 
@@ -68,7 +76,8 @@ Xtensa（S3/LX6）の Wi-Fi/BT については、**「SMP 化した」とは書�
 - S3/LX6 の Wi-Fi/BT/M5 の preset は **1 コア**（`TNUM_PRCID=1`）で建つ。2 コア化は
   `-DA1_SMP_EXPERIMENT=ON` の opt-in である（例外は `seam-s3-cardputer-demo`）。
 
-コア数の既定はチップで違う。S3/LX6 は `seam-*-smp` だけが 2 コア、P4 は 2 コアが既定
+コア数の既定はチップで違う。S3/LX6 は `seam-*-smp` と
+sample1 の展示デモ（`seam-s3-cardputer-demo`・`seam-lx6-cyberpi-demo`）だけが 2 コア、P4 は 2 コアが既定
 （`-DA1_P4_PRC_NUM=1` で 1 コア）、C6/C5/C3 は単一コアのチップである。
 
 ### 既知の制限
@@ -183,6 +192,7 @@ fmp3_esp_idf/
 │   ├── eth/               … Ethernet（P4）
 │   ├── p4*/               … P4 固有（hosted Wi-Fi・SDIO・表示・タッチ・M5Unified 等）
 │   ├── console/           … 液晶とキーボードを使う仮想コンソール（展示デモ）
+│   ├── demo_*/            … 展示デモのボード別の部分（Tab5・Cardputer ADV・CyberPi）
 │   ├── boot/ ld/ lib/     … seam ブート・リンカスクリプト・事前生成ライブラリ
 │   └── app/               … Wi-Fi/BLE のアプリ
 ├── m5/                    … M5Stack 対応（M5GFX/M5Unified・ドライバ・シム）

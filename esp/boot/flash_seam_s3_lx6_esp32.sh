@@ -28,6 +28,9 @@ EXPECT_MAC="${EXPECT_MAC:-$(dut_mac 5c64)}"
 #  BAUD_FLASH=115200 bash flash_seam_s3_lx6_esp32.sh ... で回避できる。
 BAUD_FLASH="${BAUD_FLASH:-921600}"
 BAUD_CONSOLE=115200
+#  2026-12-28: フラッシュ容量も env で上書き可能にした（既定は不変・4MB）。
+#  CyberPi は 8MB（build_seam_s3_bootloader_esp32.sh の FLASH_SIZE と揃えること）。
+FLASH_SIZE="${FLASH_SIZE:-4MB}"
 
 BL="${1:?bootloader.binを指定してください}"
 PT="${2:?partition-table.binを指定してください}"
@@ -47,7 +50,7 @@ OUT="${OUT:-/tmp/flash_seam_s3_lx6_esp32_$(date +%Y%m%d_%H%M%S).txt}"
 trap 'redact_on_exit' EXIT
 
 echo "[flash_seam_s3_lx6] /dev/serial/by-id/ の確認:"
-ls -la /dev/serial/by-id/
+ls -la /dev/serial/by-id/ 2>/dev/null || true    # macOS には無い（PORT_BYID=/dev/cu.* を渡す）
 [ -e "$PORT_BYID" ] || { echo "FTDI UARTポートが見つかりません: $PORT_BYID"; exit 1; }
 
 echo "[flash_seam_s3_lx6] MAC照合..."
@@ -58,7 +61,7 @@ echo "MAC OK ($got)"
 echo "[flash_seam_s3_lx6] 書込み: bootloader@0x1000 ptable@0x8000 app@0x10000 ..."
 "$PY" -m esptool --chip esp32 --port "$PORT_BYID" --baud "$BAUD_FLASH" \
     --before default_reset --after no_reset \
-    write_flash --flash_mode dio --flash_size 4MB --flash_freq 40m \
+    write_flash --flash_mode dio --flash_size "$FLASH_SIZE" --flash_freq 40m \
     0x1000 "$BL" 0x8000 "$PT" 0x10000 "$APP"
 
 echo "[flash_seam_s3_lx6] リセット＆UARTキャプチャ（${CAPTURE_SEC}秒、$BAUD_CONSOLE bps）..."
