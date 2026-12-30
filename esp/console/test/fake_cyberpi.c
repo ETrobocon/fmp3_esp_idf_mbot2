@@ -175,7 +175,7 @@ cyberpi_port_spi_write(const uint8_t *data, int len)
 }
 
 void cyberpi_port_init(void) { }
-void cyberpi_port_delay_ms(uint32_t ms) { fake.ms += ms; }
+void cyberpi_port_delay_ms(uint32_t ms) { fake.ms += ms; fake.aw[2][0x47] ^= fake.shake; }
 
 uint16_t fake_px(int x, int y) { return fake.gram[y + 2][x + 3]; }
 

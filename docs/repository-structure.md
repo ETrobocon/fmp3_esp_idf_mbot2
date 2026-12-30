@@ -237,7 +237,8 @@ esp32_s3/                          （本リポジトリ、git管理。2026-07-2
 │   ├── app/                        #   接続系app（wifi_scan/wifi_sta/bt_*/ble_hs_smoke等）＋ hello_xtensa（標準ESP-IDFアプリ、FMP3非経由・idf.py build。2026-08-01 に repo-root app/ から移動）
 │   ├── console/                    #   展示デモの仮想コンソール（SIO ポート 2・振り分け層・端末モデル）。test/ はホスト単体テスト
 │   ├── demo_tab5/ demo_cardputer/  #   展示デモのボード別の部分（M5GFX/M5Unified を使う）
-│   ├── demo_cyberpi/               #   同 CyberPi（M5 ライブラリを使わない C のボード層）
+│   ├── demo_cyberpi/               #   同 CyberPi の展示デモと、本体・mBot2 の確認アプリ
+│   ├── cyberpi_api/                #   CyberPi + mBot2 の C API（M5 ライブラリを使わない。説明は docs/cyberpi-api.md。英日の説明書は scripts/gen_cyberpi_api_docs.sh で作る）
 │   └── ld/ lib/ debug/             #   ROM ld symlink / 生成lib / デバッグ記録
 ├── m5/                              # M5Unified/M5GFX 統合レイヤ
 │   ├── shim/                       #   OS抽象化シム（M5Unified/M5GFXをFMP3上で動かす土台）

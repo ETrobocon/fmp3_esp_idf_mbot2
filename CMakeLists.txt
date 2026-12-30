@@ -2021,13 +2021,13 @@ if(A1_VARIANT STREQUAL "m5" AND A1_M5_APP STREQUAL "cardputer")
 endif()
 #
 #  CyberPi（Makeblock、ESP32-WROVER-B）sample1 デモ。smp variant のアプリとソースを
-#  差し替える opt-in（既定 OFF）。esp/demo_cyberpi に M5 非依存の C のドライバを持つ
+#  差し替える opt-in（既定 OFF）。esp/cyberpi_api に M5 非依存の C のドライバ（API）を持つ
 #  ——LCD の D/C 線が I2C エキスパンダの先に在り，M5GFX の Bus_SPI が使えないため。
 #
 option(A1_CYBERPI_DEMO "CyberPi sample1 demo (A1_CHIP=esp32, A1_VARIANT=smp)" OFF)
 set(A1_CYBERPI_APP "cyberpi_sample1" CACHE STRING
-    "CyberPi app: cyberpi_sample1 (demo) | mbot2_motor (mBot2 Shield motor check) | audio_check (speaker and microphone check)")
-set_property(CACHE A1_CYBERPI_APP PROPERTY STRINGS cyberpi_sample1 mbot2_motor audio_check)
+    "CyberPi app: cyberpi_sample1 (demo) | mbot2_motor (mBot2 Shield motor check) | audio_check (speaker and microphone check) | api_check (all C API functions)")
+set_property(CACHE A1_CYBERPI_APP PROPERTY STRINGS cyberpi_sample1 mbot2_motor audio_check api_check)
 set(A1_CYBERPI_SELFTEST_KEYS "" CACHE STRING "CyberPi demo self-test: keys pushed into port 2 after boot")
 set(A1_CYBERPI_NC_STALL_AFTER_MS "" CACHE STRING "CyberPi demo test: stop feeding the watchdog after N ms")
 option(A1_CYBERPI_ALLOW_NO_BOARD "CyberPi demo test: keep running without the LCD and buttons (QEMU)" OFF)
@@ -2037,8 +2037,8 @@ if(A1_CYBERPI_DEMO)
             "（指定 chip=${A1_CHIP} variant=${A1_VARIANT}）")
     endif()
     #  アプリは固定（下の smp 分岐の既定値より先に決める）
-    if(NOT A1_CYBERPI_APP MATCHES "^(cyberpi_sample1|mbot2_motor|audio_check)$")
-        message(FATAL_ERROR "A1_CYBERPI_APP=${A1_CYBERPI_APP} は未対応（cyberpi_sample1 | mbot2_motor | audio_check）")
+    if(NOT A1_CYBERPI_APP MATCHES "^(cyberpi_sample1|mbot2_motor|audio_check|api_check)$")
+        message(FATAL_ERROR "A1_CYBERPI_APP=${A1_CYBERPI_APP} は未対応（cyberpi_sample1 | mbot2_motor | audio_check | api_check）")
     endif()
     set(A1_APP     ${A1_CYBERPI_APP})
     set(A1_APPDIR  ${CMAKE_SOURCE_DIR}/esp/demo_cyberpi/app/${A1_CYBERPI_APP})
@@ -2826,7 +2826,7 @@ else()
     if(A1_CYBERPI_DEMO)
         #  M5GFX はフォントのヘッダ 1 本（lgfx/Fonts/glcdfont.h）だけを借りる
         target_include_directories(seam_common INTERFACE
-            ${R}/esp/demo_cyberpi ${R}/esp/demo_cyberpi/logo ${R}/esp/console
+            ${R}/esp/cyberpi_api ${R}/esp/demo_cyberpi ${R}/esp/demo_cyberpi/logo ${R}/esp/console
             ${R}/fmp3/fmp3_core/sample ${R}/m5/M5GFX/src)
     endif()
 endif()
@@ -3304,17 +3304,19 @@ else()
                 ${R}/fmp3/fmp3_core/syssvc/serial_cfg.c
                 ${R}/fmp3/fmp3_core/syssvc/logtask.c
                 ${R}/fmp3/arch/xtensa_gcc/esp32/chip_serial_sio.c
-                ${R}/esp/demo_cyberpi/cyberpi_port.c
-                ${R}/esp/demo_cyberpi/cyberpi_i2c.c
-                ${R}/esp/demo_cyberpi/cyberpi_board.c
-                ${R}/esp/demo_cyberpi/cyberpi_lcd.c
-                ${R}/esp/demo_cyberpi/neurons.c
-                ${R}/esp/demo_cyberpi/mbot2_uart.c
-                ${R}/esp/demo_cyberpi/mbot2_shield.c
-                ${R}/esp/demo_cyberpi/line_follow.c
-                ${R}/esp/demo_cyberpi/arm_jog.c
-                ${R}/esp/demo_cyberpi/cyberpi_imu.c
-                ${R}/esp/demo_cyberpi/cyberpi_light.c
+                ${R}/esp/cyberpi_api/cyberpi_port.c
+                ${R}/esp/cyberpi_api/cyberpi_i2c.c
+                ${R}/esp/cyberpi_api/cyberpi_board.c
+                ${R}/esp/cyberpi_api/cyberpi_lcd.c
+                ${R}/esp/cyberpi_api/neurons.c
+                ${R}/esp/cyberpi_api/mbot2_uart.c
+                ${R}/esp/cyberpi_api/mbot2_dev.c
+                ${R}/esp/cyberpi_api/mbot2_shield.c
+                ${R}/esp/cyberpi_api/mbot2_sensor.c
+                ${R}/esp/cyberpi_api/line_follow.c
+                ${R}/esp/cyberpi_api/arm_jog.c
+                ${R}/esp/cyberpi_api/cyberpi_imu.c
+                ${R}/esp/cyberpi_api/cyberpi_light.c
                 ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
         elseif(A1_CYBERPI_APP STREQUAL "audio_check")
             #  スピーカーとマイクの確認。シリアルは UART0 だけ
@@ -3323,12 +3325,35 @@ else()
                 ${R}/fmp3/fmp3_core/syssvc/serial_cfg.c
                 ${R}/fmp3/fmp3_core/syssvc/logtask.c
                 ${R}/fmp3/arch/xtensa_gcc/esp32/chip_serial_sio.c
-                ${R}/esp/demo_cyberpi/cyberpi_port.c
-                ${R}/esp/demo_cyberpi/cyberpi_i2c.c
-                ${R}/esp/demo_cyberpi/cyberpi_board.c
-                ${R}/esp/demo_cyberpi/cyberpi_lcd.c
-                ${R}/esp/demo_cyberpi/cyberpi_audio.c
-                ${R}/esp/demo_cyberpi/audio_dsp.c
+                ${R}/esp/cyberpi_api/cyberpi_port.c
+                ${R}/esp/cyberpi_api/cyberpi_i2c.c
+                ${R}/esp/cyberpi_api/cyberpi_board.c
+                ${R}/esp/cyberpi_api/cyberpi_lcd.c
+                ${R}/esp/cyberpi_api/cyberpi_audio.c
+                ${R}/esp/cyberpi_api/audio_dsp.c
+                ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
+        elseif(A1_CYBERPI_APP STREQUAL "api_check")
+            #  C 言語 API（cyberpi_api.h）の全ソース。自分のアプリでも同じ並びを使う
+            list(APPEND _seam_srcs
+                ${R}/fmp3/fmp3_core/syssvc/serial.c
+                ${R}/fmp3/fmp3_core/syssvc/serial_cfg.c
+                ${R}/fmp3/fmp3_core/syssvc/logtask.c
+                ${R}/fmp3/arch/xtensa_gcc/esp32/chip_serial_sio.c
+                ${R}/esp/cyberpi_api/cyberpi_port.c
+                ${R}/esp/cyberpi_api/cyberpi_i2c.c
+                ${R}/esp/cyberpi_api/cyberpi_board.c
+                ${R}/esp/cyberpi_api/cyberpi_lcd.c
+                ${R}/esp/cyberpi_api/cyberpi_imu.c
+                ${R}/esp/cyberpi_api/cyberpi_light.c
+                ${R}/esp/cyberpi_api/cyberpi_audio.c
+                ${R}/esp/cyberpi_api/audio_dsp.c
+                ${R}/esp/cyberpi_api/neurons.c
+                ${R}/esp/cyberpi_api/mbot2_uart.c
+                ${R}/esp/cyberpi_api/mbot2_dev.c
+                ${R}/esp/cyberpi_api/mbot2_shield.c
+                ${R}/esp/cyberpi_api/mbot2_sensor.c
+                ${R}/esp/cyberpi_api/line_follow.c
+                ${R}/esp/cyberpi_api/arm_jog.c
                 ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
         else()
             list(APPEND _seam_srcs
@@ -3340,10 +3365,10 @@ else()
                 ${R}/esp/console/console_sio.c
                 ${R}/esp/console/sio_mux.c
                 ${R}/esp/console/term_model.c
-                ${R}/esp/demo_cyberpi/cyberpi_port.c
-                ${R}/esp/demo_cyberpi/cyberpi_i2c.c
-                ${R}/esp/demo_cyberpi/cyberpi_board.c
-                ${R}/esp/demo_cyberpi/cyberpi_lcd.c
+                ${R}/esp/cyberpi_api/cyberpi_port.c
+                ${R}/esp/cyberpi_api/cyberpi_i2c.c
+                ${R}/esp/cyberpi_api/cyberpi_board.c
+                ${R}/esp/cyberpi_api/cyberpi_lcd.c
                 ${R}/esp/demo_cyberpi/cmd_picker.c
                 ${R}/esp/demo_cyberpi/demo_restart_esp32.c
                 ${R}/esp/demo_cyberpi/logo/logo_cyp_rgb565.c)

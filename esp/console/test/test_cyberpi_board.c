@@ -1,5 +1,5 @@
 /*
- *  esp/demo_cyberpi の I2C・エキスパンダ・LCD のホスト単体テスト
+ *  esp/cyberpi_api の I2C・エキスパンダ・LCD のホスト単体テスト
  *  （相手は fake_cyberpi.c。引数にファイル名を渡すと最後の画面を PPM で書く）
  */
 #include <math.h>
@@ -160,6 +160,38 @@ test_imu(void)
 	CHECK(!cyberpi_imu_read(&v));
 }
 
+static void
+test_yaw(void)
+{
+	static const int16_t	still[7] = { 0, 0, 8192, 0, 164, -82, 33 };		/* 静止時のずれ */
+	static const int16_t	turn[7] = { 0, 0, 8192, 0, 164, -82, 33 + 1475 };	/* +90 度/秒 */
+	cyberpi_yaw_t			y;
+	cyberpi_imu_t			v;
+	int						i;
+
+	fake_reset();
+	cyberpi_yaw_init(&y);
+	imu_raw(still);
+	CHECK(cyberpi_yaw_zero(&y) && y.zero_ok && fake.ms == 500U && cyberpi_yaw_ddeg(&y) == 0);
+	for (i = 0; i < 100; i++) {
+		CHECK(cyberpi_imu_read(&v));
+		cyberpi_yaw_update(&y, &v, 10000U);
+	}
+	CHECK(v.gyro[0] == 0 && v.gyro[1] == 0 && v.gyro[2] == 0 && cyberpi_yaw_ddeg(&y) == 0);
+	imu_raw(turn);
+	for (i = 0; i < 100; i++) {
+		CHECK(cyberpi_imu_read(&v));
+		cyberpi_yaw_update(&y, &v, 10000U);
+	}
+	CHECK(cyberpi_yaw_ddeg(&y) > 890 && cyberpi_yaw_ddeg(&y) < 901);
+	fake.shake = 0x04U;							/* 動いている: yaw は 0 に戻すが，ずれは前の値を残す */
+	i = y.zero[2];
+	CHECK(!cyberpi_yaw_zero(&y) && y.zero_ok && y.zero[2] == i && cyberpi_yaw_ddeg(&y) == 0);
+	fake.absent = true;							/* 読めない: 何も変えない */
+	y.sum = 10000000;
+	CHECK(!cyberpi_yaw_zero(&y) && cyberpi_yaw_ddeg(&y) == 1);
+}
+
 static int
 count_px(int x, int y, int w, int h, uint16_t c)
 {
@@ -236,6 +268,7 @@ main(int argc, char **argv)
 	test_i2c_bus_recovery();
 	test_board();
 	test_imu();
+	test_yaw();
 	test_lcd();
 	if (argc > 1) dump_screen(argv[1]);
 	if (failures != 0) {

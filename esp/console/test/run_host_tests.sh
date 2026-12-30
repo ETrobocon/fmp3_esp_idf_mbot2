@@ -31,16 +31,17 @@ CP="$(cd "$CON/../demo_cardputer" 2>/dev/null && pwd || echo "$CON/../demo_cardp
 [ -f "$HERE/test_cardputer_keymap.c" ] && CFLAGS="$CFLAGS -I$CP" run test_cardputer_keymap "$HERE/test_cardputer_keymap.c" "$CP/cardputer_keymap.c"
 [ -f "$HERE/test_tca8418.c" ] && CFLAGS="$CFLAGS -I$CP" run test_tca8418 "$HERE/test_tca8418.c" "$CP/tca8418.c"
 CY="$(cd "$CON/../demo_cyberpi" && pwd)"
-CFLAGS="$CFLAGS -I$CY" run test_cmd_picker "$HERE/test_cmd_picker.c" "$CY/cmd_picker.c"
-CFLAGS="$CFLAGS -I$CY" run test_mbot2_shield "$HERE/test_mbot2_shield.c" "$CY/neurons.c" "$CY/mbot2_shield.c"
-CFLAGS="$CFLAGS -I$CY" run test_line_follow "$HERE/test_line_follow.c" "$CY/line_follow.c" -lm
-CFLAGS="$CFLAGS -I$CY" run test_arm_jog "$HERE/test_arm_jog.c" "$CY/arm_jog.c"
-CFLAGS="$CFLAGS -I$CY" run test_audio_dsp "$HERE/test_audio_dsp.c" "$CY/audio_dsp.c" -lm
+API="$(cd "$CON/../cyberpi_api" && pwd)"
+CFLAGS="$CFLAGS -I$API -I$CY" run test_cmd_picker "$HERE/test_cmd_picker.c" "$CY/cmd_picker.c"
+CFLAGS="$CFLAGS -I$API" run test_mbot2_shield "$HERE/test_mbot2_shield.c" "$API/neurons.c" "$API/mbot2_dev.c" "$API/mbot2_shield.c" "$API/mbot2_sensor.c"
+CFLAGS="$CFLAGS -I$API" run test_line_follow "$HERE/test_line_follow.c" "$API/line_follow.c" -lm
+CFLAGS="$CFLAGS -I$API" run test_arm_jog "$HERE/test_arm_jog.c" "$API/arm_jog.c"
+CFLAGS="$CFLAGS -I$API" run test_audio_dsp "$HERE/test_audio_dsp.c" "$API/audio_dsp.c" -lm
 #  フォント（glcdfont.h）は M5GFX サブモジュールから借りている
 M5GFX="$(cd "$CON/../../m5/M5GFX/src" 2>/dev/null && pwd || true)"
 if [ -f "$M5GFX/lgfx/Fonts/glcdfont.h" ]; then
-	CFLAGS="$CFLAGS -I$CY -I$M5GFX" run test_cyberpi_board "$HERE/test_cyberpi_board.c" \
-		"$HERE/fake_cyberpi.c" "$CY/cyberpi_i2c.c" "$CY/cyberpi_board.c" "$CY/cyberpi_imu.c" "$CY/cyberpi_lcd.c" "$CY/cmd_picker.c" -lm
+	CFLAGS="$CFLAGS -I$API -I$CY -I$M5GFX" run test_cyberpi_board "$HERE/test_cyberpi_board.c" \
+		"$HERE/fake_cyberpi.c" "$API/cyberpi_i2c.c" "$API/cyberpi_board.c" "$API/cyberpi_imu.c" "$API/cyberpi_lcd.c" "$CY/cmd_picker.c" -lm
 else
 	echo "FAIL: test_cyberpi_board（m5/M5GFX が未取得: git submodule update --init m5/M5GFX）"; fail=1
 fi

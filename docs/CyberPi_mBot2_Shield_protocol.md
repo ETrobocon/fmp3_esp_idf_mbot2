@@ -22,7 +22,8 @@
   - `driver/mbuild_ope.py`（UART の初期化）
   - `mbuild_modules/quad_color_sensor.py`（Quad RGB センサーのドライバ）
 - 補助の出典：Makeblock が公開している [neuron-engine](https://github.com/Makeblock-official/neuron-engine)（MIT ライセンス）。CyberPi より前の世代の、ホスト側の JavaScript 実装です。使った箇所には「neuron-engine」と書きました
-- 実機確認に使ったコード：fmp3_esp_idf の `esp/demo_cyberpi/`（preset `seam-lx6-cyberpi-motor`）
+- 実機確認に使ったコード：fmp3_esp_idf の `esp/cyberpi_api/` と `esp/demo_cyberpi/app/`（preset `seam-lx6-cyberpi-motor`）
+- C 言語から使う場合：[cyberpi-api.md](cyberpi-api.md)
 
 ---
 
@@ -42,19 +43,21 @@ mbot2.EM_set_speed(50, "EM1")
               └ communication_o.send_with_protocol(phy, NEURONS_PROTOCOL_GROUP_ID, payload)  … フレーム化して送信（C）
 ```
 
-fmp3_esp_idf では、同じことを C の 3 つの層で行います。
+fmp3_esp_idf では、同じことを C の 4 つの層で行います。
 
-| 層 | ファイル（`esp/demo_cyberpi/`） | 役割 |
+| 層 | ファイル（`esp/cyberpi_api/`） | 役割 |
 |---|---|---|
-| 装置 | `mbot2_shield.{h,c}` | 装置の検出、モータ・サーボ・電池・センサーのコマンド |
+| 装置 | `mbot2_shield.{h,c}`、`mbot2_sensor.{h,c}` | Shield のコマンド、センサーのコマンド |
+| 装置に共通 | `mbot2_dev.{h,c}` | 装置の検出、送信と問い合わせ、汎用コマンド、自動送信の受信 |
 | プロトコル | `neurons.{h,c}` | フレームの組み立てと解析、値の符号化（ハードウェアに触らない） |
 | UART | `mbot2_uart.{h,c}` | UART1・UART2 の初期化と、ポーリングでの送受信 |
 
 ```
 mbot2_motor_speed(&shield, MBOT2_EM1, 50)
-  └ neurons_float_from_int() / neurons_put()   … ペイロードを組み立てる
-      └ neurons_frame()                         … F0・チェックサム・F7 を付ける
-          └ mbot2_uart_write()                  … UART2 に送る
+  └ mbot2_dev_send()                              … 装置の番号・type・subtype・コマンドを付ける
+      └ neurons_float_from_int() / neurons_put()  … 引数を符号化する
+      └ neurons_frame()                           … F0・チェックサム・F7 を付ける
+      └ mbot2_uart_write()                        … UART2 に送る
 ```
 
 ---
@@ -192,7 +195,7 @@ out[i] = (value >> (7 * i)) & 0x7F     (i = 0 .. バイト数 - 1)
 
 ### 実装例（fmp3_esp_idf）
 
-`esp/demo_cyberpi/neurons.c` からの抜粋です。ペイロードの長さは 48 バイト（`NEURONS_PAYLOAD_MAX`）までです。
+`esp/cyberpi_api/neurons.c` からの抜粋です。ペイロードの長さは 136 バイト（`NEURONS_PAYLOAD_MAX`）までです。
 
 ```c
 #include "neurons.h"
@@ -333,6 +336,9 @@ send_em1_speed_50(void)
 | `set_block_rgb_led` | `0x61` | `0x02` | byte byte byte | — |
 | `handshake` | `0x61` | `0x03` | — | — |
 
+- 🟢 **`test_traffic`（0x14）**：Shield に `01 02 03 04 05` を送ると、`06 07 08 09 0A` が返りました。どれも 5 大きい値です。超音波センサーと Quad RGB センサーは応答しませんでした。
+- 🟢 **続けて検出するときの注意**：`assign_id` には、数珠つなぎの装置がすべて返事をします。1 台見つけたところでやめると、残りの返事が受信側にたまります。再起動した装置を探し直すときは、**先に受信を捨ててください**。古い返事を「見つかった」と読むと、装置に ID が付かないまま終わります。超音波センサーで実際に起き、以後の問い合わせに応答しませんでした。
+
 実機で分かったことです。🟢
 
 - `query_version` の応答は、Shield が `1B 01 06 00 01 00`、超音波と Quad RGB センサーが `1B 01 02 00` でした（先頭の device_id と type を除く）。Shield の応答は、辞書の型（BYTE BYTE SHORT）より長くなっています。
@@ -409,7 +415,7 @@ neuron-engine では、この値を `0x0F` = 正常、`0x10` = 処理中（busy�
 | `0x66` | `led_strip_change_red` | strip_index:BYTE [0..127]<br>led_index:BYTE [0..127]<br>value:short [-255..255] | — |
 | `0x67` | `led_strip_change_green` | strip_index:BYTE [0..127]<br>led_index:BYTE [0..127]<br>value:short [-255..255] | — |
 | `0x68` | `led_strip_change_blue` | strip_index:BYTE [0..127]<br>led_index:BYTE [0..127]<br>value:short [-255..255] | — |
-| `0x69` | `led_strip_set_mode` | strip_index:BYTE [0..127]<br>mode:BYTE | — |
+| `0x69` | `led_strip_set_mode` | strip_index:BYTE [0..127]<br>mode:BYTE（0：静止、3：流れる、4：明滅） | — |
 | `0x6A` | `led_strip_set_block` | strip_index:BYTE [0..127]<br>data:STR1（関数側の引数 `led_num` は送られない） | — |
 | `0x6B` | `led_strip_set_brightness` | strip_index:BYTE [0..127]<br>brightness:BYTE [0..100] | — |
 | `0x6C` | `led_strip_change_brightness` | strip_index:BYTE [0..127]<br>brightness:byte [-100..100] | — |
@@ -440,6 +446,9 @@ neuron-engine では、この値を `0x0F` = 正常、`0x10` = 処理中（busy�
 - **応答に入るモータ番号**：要求は 1 始まりですが、応答は `encoder_motor_get_positon`（0x1A）と `encoder_motor_get_speed`（0x1B）が **0 始まり**、`encoder_motor_get_power`（0x1C）が 1 始まりです。
 - **停止中の速度**は −0.0（`00 00 00 00 08`）で届きます。
 - **電源の状態**：`power_get_usb_state`（0x73）、`power_get_switch_state`（0x75）、`power_get_charge_state`（0x77）は、USB をつないで Shield の電源を入れた状態でどれも 1 でした。`power_get_battery_level`（0x79）は 48、`power_get_power_all_state`（0x7B）は `01 01 01 04` でした。後の 2 つの値の意味は未確認です。
+- **外部電池**：`power_get_ext_battery_voltag`（0x7D）は 0.05V、`power_get_ext_battery_level`（0x7F）は 0 でした。
+- **`get_new_board_power_all_state`（0x0F）** は `01 01 01 04 00` でした。先頭の 4 バイトは 0x7B と同じ値です。
+- **何もつながないポート**：S1・S2 とも、`multifunction_digital_read`（0x32）は 0、`multifunction_analog_read`（0x33）は 0.015、`led_strip_get_brightness`（0x6D）は 0 でした。DC モータの出力（0x48）は、停止中で 2 個とも 0 でした。
 
 指令した速度と、実際に回った角度です（床の上、`car_spd_mode_apiece` で 1 秒、加減速時間 0）。
 
@@ -449,15 +458,35 @@ neuron-engine では、この値を `0x0F` = 正常、`0x10` = 処理中（busy�
 | +60rpm | 364° | 360° | 60.4 / 60.1rpm |
 | −60rpm | −362° | −356° | −59.7 / −59.7rpm |
 
+車輪を浮かせ、読み出した角度で確かめた動作です（加減速時間は、書いたもの以外は 0）。左は EM1、右は EM2 です。前進では、左が正、右が負に変わります。
+
+| コマンド | 指令 | 左の変化 | 右の変化 |
+|---|---|---|---|
+| `car_spd_mode_forward`（0x01） | 30rpm、0.5 秒 | +87° | −87° |
+| 同上（加速・減速とも 0.5 秒） | 30rpm、1 秒 | +87° | −87° |
+| `car_spd_mode_backward`（0x02） | 30rpm、0.5 秒 | −87° | +87° |
+| `car_spd_mode_turn_left`（0x03） | 30rpm、0.5 秒 | −88° | −87° |
+| `car_spd_mode_turn_right`（0x04） | 30rpm、0.5 秒 | +88° | +87° |
+| 0x06（直進の角度指定） | 90°、0.7 秒 | +87° | −87° |
+| 0x07（旋回の角度指定。正で時計回り） | 90°、0.7 秒 | +87° | +90° |
+| `encoder_motor_set_angle`（0x14） | 90°、0.7 秒 | +88°（EM1 に送ったとき） | +88°（EM2 に送ったとき） |
+
+- **加速・減速の時間は `run_time` に含まれます。** 0.5 秒ずつを指定した 1 秒の走行は、一定速度の 0.5 秒分の角度になりました。
+- **`encoder_motor_set_angle`（0x14）は、今の位置からの角度です。** 右は符号が直されません。
+- **停止（0x09）**：減速時間を 500ms にしても、30rpm からほぼすぐに止まりました。
+- **`encoder_motor_release`（0x15）**：回転中の EM1 に送ると、EM1 だけが止まりました。
+- **出力の指定（0x11、0x12）**：30% で 61〜68rpm でした（負荷なし、電池電圧 4.2V）。
+
 ### サーボの動作 🟢
 
 Smart World 3-in-1 のロボットアームで確かめました。腕の上下が S4、手先の開閉が S3 です。
 
 - **`servo_set_angle`（0x51）**：指令した角度へ動きます。速さや時間の引数はないので、ゆっくり動かすには角度を少しずつ変えて送ります（確認アプリは 30ms ごとに 1 度）。
 - **`servo_get_angle`（0x5A）**：返るのは**最後に指令した角度で、実際の角度ではありません**。まだ指令していないサーボは 0 です。そのため、0 が返っても腕が 0 度にあるとは限りません。応答に入る番号は、要求と同じ 1 始まりです（S1〜S4 の 4 個とも）。
-- **`servo_get_angle_all`（0x5B）**：指令する前は 4 個とも 0 でした。指令した後の値は見ていません。
+- **`servo_get_angle_all`（0x5B）**：4 個分の指令した角度が返ります。指令する前は 0 です。
+- **0x52〜0x54**：0x52 は 4 個の角度をまとめて指令し、0x53 と 0x54 は今の指令に足します。読み出した値と、アームの動き（目視）で確かめました。`servo_release` の後も、読み出す値は変わりません。
 - **指令した角度は、CyberPi をリセットしても Shield に残ります**（リセット後の 0x5A で確認）。🔶 サーボの力も入ったままと見られます。
-- **`servo_release`（0x55）**：S3 と S4 に送りました。力が抜けたかどうかは、まだ目で確かめていません。
+- **`servo_release`（0x55）**：サーボの力が抜け、腕を手で軽く動かせるようになります（S3 と S4 で確認）。
 
 角度と動きの関係です（目視）。
 
@@ -472,7 +501,10 @@ Smart World 3-in-1 のロボットアームで確かめました。腕の上下�
 ### 未確認の推定
 
 - 🔶 番号を含むほかの `get` 系（DC モータ、LED など）でも、応答の先頭の `BYTE` はその番号と見られます。0 始まりか 1 始まりかは、コマンドごとに確かめる必要があります。
-- 🔶 `*_mode` 系（0x72、0x74 など）は、値を自動で送り返す方式を設定するコマンドと見られます。`starter_shield.py` には `__INQUIRE_REPORT_MODE = 0`（問い合わせたときだけ）、`__CHANGE_REPORT_MODE = 1`（値が変わったとき）、`__PERIOD_REPORT_MODE = 2`（一定周期）という定数があり、`period` はその周期です。超音波センサーの同じ形のコマンド（§12.1 の 0x7F）では、2 で周期的に値が届くことを確かめました。
+- 🟢 `*_mode` 系（0x72、0x74 など）は、値を自動で送る方式を設定するコマンドです。`mode` は 0 が問い合わせたときだけ、1 が値の変わったとき、2 が一定周期（`period`、ms）です（✅ `starter_shield.py` の定数）。
+  - 周期 100ms で実際に届いたのは、電池電圧（0x72）、電源状態（0x7C）、外部電池電圧（0x7E）です。届くフレームの ID は、値を読むコマンド（0x71、0x7B、0x7D）と同じです。
+  - USB（0x74）、スイッチ（0x76）、充電（0x78）、電池残量（0x7A）は、設定した直後に、同じ ID で 1 バイトの返事が 1 回来るだけでした。周期的には届きません。
+  - 0 に戻すと止まりました。1 で値が変わったときに届くかは未確認です。
 
 ### ドライバ側の食い違い
 
@@ -548,7 +580,7 @@ Smart World 3-in-1 のロボットアームで確かめました。腕の上下�
 
 ### fmp3_esp_idf のドライバとの対応 🟢
 
-`esp/demo_cyberpi/mbot2_shield.h` の関数です。これ以外のコマンドは実装していません。
+主な関数です。§7・§8・§12 のコマンドは、`set_baud_rate` を除いてすべて関数があります。一覧は [cyberpi-api.md](cyberpi-api.md) にあります。
 
 | 関数 | 送るコマンド |
 |---|---|
@@ -655,7 +687,7 @@ forward_1s(int32_t *mv)
 - UART1（mBuild ポート側と見られる）につながる装置と、その速度
 - 0x01（向きの確認に使っただけ）、0x02〜0x04、0x06、0x07、0x14 など、残りのモータのコマンド。DC モータ、LED、多機能ポート
 - サーボの 0x52〜0x54 と 0x56、番号 0（すべて）の指定、S1・S2 を動かすこと
-- `servo_release`（0x55）で実際に力が抜けること。物をつかんで持ち上げること、力を入れ続けたときの発熱、走行との同時使用
+- 物をつかんで持ち上げること、力を入れ続けたときの発熱、走行との同時使用
 - サーボの指令値と実際の角度の誤差（角度は測っていない）
 - 60rpm を超える速度
 - `power_get_battery_level` と `power_get_power_all_state` の値の意味
@@ -678,9 +710,9 @@ fmp3_esp_idf で確かめるときの手順：
 | ID | コマンド | リクエストの引数 | 応答 | 実機での確認 |
 |---|---|---|---|---|
 | `0x01` | `get_centimeter` | — | float | 🟢 距離（cm）。反射がないと 300.0 |
-| `0x02` | `set_led_bri` | byte × 8 | — | |
+| `0x02` | `set_led_bri` | byte × 8 | — | 🟢 `get_led_bri` の値が変わる |
 | `0x03` | `get_led_bri` | — | byte × 8 | 🟢 8 個とも 80 |
-| `0x04` | `change_led_bri` | byte × 8 | — | |
+| `0x04` | `change_led_bri` | byte × 8 | — | 🟢 今の値に足される |
 | `0x7F` | `set_report_mode` | mode:BYTE<br>period:long | — | 🟢 mode 2 で、問い合わせなしに `get_centimeter` の応答が届く |
 
 - 🟢 前に物があっても 300.0 を返し続ける状態に、一度なりました。問い合わせには応答するので、通信の成否では見分けられません。`reset_block`（`[id] 11`）を送ると測定が戻りました。原因は分かっていません。
@@ -702,11 +734,11 @@ fmp3_esp_idf で確かめるときの手順：
 | `0x0A` | `get_reflect_data` | — | SHORT × 4 | 応答はある（すべて 0）。意味は不明 |
 | `0x10` | `set_light_color` | BYTE | — | |
 | `0x11` | `set_rgb_color` | BYTE | — | |
-| `0x7B` | `set_all_data_report_mode` | mode:BYTE<br>period:long | — | |
-| `0x7C` | `set_color_report_mode` | 同上 | — | |
-| `0x7D` | `set_offset_report_mode` | 同上 | — | |
-| `0x7E` | `set_state_report_mode` | 同上 | — | |
-| `0x7F` | `set_intensity_report_mode` | 同上 | — | |
+| `0x7B` | `set_all_data_report_mode` | mode:BYTE<br>period:long | — | 🟢 mode 2 で周期的に届く |
+| `0x7C` | `set_color_report_mode` | 同上 | — | 🟢 mode 2 で周期的に届く |
+| `0x7D` | `set_offset_report_mode` | 同上 | — | 🟢 mode 2 で周期的に届く |
+| `0x7E` | `set_state_report_mode` | 同上 | — | 🟢 mode 2 で周期的に届く |
+| `0x7F` | `set_intensity_report_mode` | 同上 | — | 🟢 mode 2 で周期的に届く |
 
 - ✅ 4 個の値の順は **R2、R1、L1、L2** です（`quad_color_sensor.py` のポート名の対応。`RGB1`〜`RGB4` の順）。実際の左右の並びとの対応は、実機では確かめていません。
 - 🟢 `get_offset` は、白地の黒線に対して車体が左へずれると負、右へずれると正です。✅ 公式の `get_offset_track()` は、この値に 100/512 を掛けて % にしています。
@@ -724,7 +756,7 @@ fmp3_esp_idf で確かめるときの手順：
 
 ### 12.3 ライントレースの例
 
-`esp/demo_cyberpi/line_follow.c` は、`offset` に比例した速度差を左右に付けて、白地の黒線を追います。公式の例（`left = 30 - 0.6 × offset[%]`、
+`esp/cyberpi_api/line_follow.c` は、`offset` に比例した速度差を左右に付けて、白地の黒線を追います。公式の例（`left = 30 - 0.6 × offset[%]`、
 `right = 30 + 0.6 × offset[%]`）と同じ比率です。制御の中心は次のとおりです。
 
 ```c
@@ -810,12 +842,12 @@ neuron-engine では、type を次のように使い分けています。既存�
 | `0x65` | LED、表示 |
 | `0x66` | 音 |
 
-- **fmp3_esp_idf から使う場合**：type と subtype は自由に決められます。`mbot2_shield.c` に、その type・subtype で装置を探す関数と、コマンドを送る関数を足します。
+- **fmp3_esp_idf から使う場合**：type と subtype は自由に決められます。`mbot2_dev_probe()` で装置を探し、`mbot2_dev_send()` と `mbot2_dev_query()` でコマンドを送ります。
 - **公式ファームウェアから使う場合**：🔶 コマンドの辞書（`neurons_dicts.py`）にない装置は、標準の API では使えないと見られます。既存のセンサーと同じ type・subtype・応答で動かす方法が考えられます。
 
 ### 13.5 流用できるコード
 
-`esp/demo_cyberpi/neurons.{h,c}` は、OS にもハードウェアにも依存しないので、装置側でも使えます。フレームの組み立てと解析、値の変換が入っています。扱えるペイロードは 48 バイトまでです。中継、ID の登録、コマンドの振り分けは新しく書きます。
+`esp/cyberpi_api/neurons.{h,c}` は、OS にもハードウェアにも依存しないので、装置側でも使えます。フレームの組み立てと解析、値の変換が入っています。扱えるペイロードは 136 バイトまでです。中継、ID の登録、コマンドの振り分けは新しく書きます。
 
 ---
 

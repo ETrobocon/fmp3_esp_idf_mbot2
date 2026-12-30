@@ -57,6 +57,7 @@
 #include "demo_restart_esp32.h"
 #include "line_follow.h"
 #include "mbot2_motor.h"
+#include "mbot2_sensor.h"
 #include "mbot2_shield.h"
 #include "mbot2_uart.h"
 
@@ -76,8 +77,6 @@
 #define DIST_US			200000U
 #define ARM_ROW			5
 #define ARM_STEP_US		30000U		/* 1 度動かす間隔 */
-#define ZERO_SAMPLES	50			/* 静止時の角速度を平均する回数（10ms ごと） */
-#define ZERO_SPREAD		300			/* これ以上ばらつけば動いていると見なす（1/100 度/秒） */
 #define COURSE_MS		1000U
 #define COURSE_WAIT_S	3
 #define COURSE_REST_MS	1000U
@@ -100,9 +99,7 @@ static bool				board_ok;		/* 液晶とボタンが使える */
 
 static bool				imu_ok;
 static cyberpi_imu_t	imu;			/* 最後に読んだ値（角速度はずれを引いた後） */
-static int32_t			gyro_zero[3];	/* 静止しているときの角速度 */
-static bool				zero_ok;		/* gyro_zero を測れた */
-static int64_t			yaw;			/* z まわりの角度（1/100 度 × 10^6） */
+static cyberpi_yaw_t	yaw;
 static SYSTIM			t_imu;
 
 static void
@@ -531,19 +528,14 @@ cmd_ultrasonic(const char *p)
 static bool
 imu_update(void)
 {
-	int32_t		last = imu.gyro[2];
 	uint32_t	dt;
-	int			i;
 
 	if (!imu_ok || !cyberpi_imu_read(&imu)) {
 		return false;
 	}
 	dt = elapsed_us(t_imu);
 	(void) get_tim(&t_imu);
-	for (i = 0; i < 3; i++) {
-		imu.gyro[i] -= gyro_zero[i];
-	}
-	yaw += (int64_t) (last + imu.gyro[2]) * (int64_t) dt / 2;
+	cyberpi_yaw_update(&yaw, &imu, dt);
 	return true;
 }
 
@@ -551,44 +543,10 @@ imu_update(void)
 static bool
 imu_zero(void)
 {
-	cyberpi_imu_t	v;
-	int32_t			sum[3] = { 0, 0, 0 }, lo[3], hi[3];
-	int				n, i;
-	bool			still = true;
+	bool	still = imu_ok && cyberpi_yaw_zero(&yaw);
 
-	if (!imu_ok) {
-		return false;
-	}
-	for (n = 0; n < ZERO_SAMPLES; n++) {
-		demo_wdt_feed();
-		if (!cyberpi_imu_read(&v)) {
-			return false;
-		}
-		for (i = 0; i < 3; i++) {
-			lo[i] = (n == 0 || v.gyro[i] < lo[i]) ? v.gyro[i] : lo[i];
-			hi[i] = (n == 0 || v.gyro[i] > hi[i]) ? v.gyro[i] : hi[i];
-			sum[i] += v.gyro[i];
-		}
-		(void) dly_tsk(10000U);
-	}
-	for (i = 0; i < 3; i++) {
-		still = still && hi[i] - lo[i] < ZERO_SPREAD;
-	}
-	for (i = 0; still && i < 3; i++) {
-		gyro_zero[i] = (sum[i] + ((sum[i] >= 0) ? ZERO_SAMPLES / 2 : -ZERO_SAMPLES / 2))
-						/ ZERO_SAMPLES;
-	}
-	zero_ok = zero_ok || still;
-	imu.gyro[2] = 0;
-	yaw = 0;
 	(void) get_tim(&t_imu);
 	return still;
-}
-
-static int32_t
-yaw_ddeg(void)
-{
-	return (int32_t) (yaw / 10000000);
 }
 
 /* v を幅 width に右詰めで書く。入らなければそのまま */
@@ -630,8 +588,8 @@ show_imu(void)
 	(void) append_right(append(p, " pit"), pitch, true, 7);
 	lcd_row(IMU_ROW + 2, line);
 	/*  ずれを測れていなければ，静止させて B を押すように促す */
-	p = append_right(append(line, "yaw"), yaw_ddeg(), true, 7);
-	(void) append(p, zero_ok ? "" : " still+B");
+	p = append_right(append(line, "yaw"), cyberpi_yaw_ddeg(&yaw), true, 7);
+	(void) append(p, yaw.zero_ok ? "" : " still+B");
 	lcd_row(IMU_ROW + 3, line);
 }
 
@@ -651,7 +609,7 @@ cmd_imu(const char *p)
 		put("motion sensor not found\n");
 		return;
 	}
-	put(zero_ok ? "" : "gyro offset unknown: keep still and send z\n");
+	put(yaw.zero_ok ? "" : "gyro offset unknown: keep still and send z\n");
 	put("acc x y z [mg] / gyro x y z [dps] / roll pitch yaw [deg]\n");
 	while (n-- > 0) {
 		demo_wdt_feed();
@@ -675,7 +633,7 @@ cmd_imu(const char *p)
 		q = append(q, " /");
 		q = append_right(q, roll, true, 7);
 		q = append_right(q, pitch, true, 7);
-		q = append_right(q, yaw_ddeg(), true, 8);
+		q = append_right(q, cyberpi_yaw_ddeg(&yaw), true, 8);
 		(void) append(q, "\n");
 		put(line);
 	}
@@ -1295,6 +1253,7 @@ motor_task(EXINF exinf)
 		put("no LCD/buttons; serial only\n");
 	}
 	cyberpi_light_init();
+	cyberpi_yaw_init(&yaw);
 	/*  board_ok でなくても，I2C の線の初期化は済んでいる */
 	imu_ok = cyberpi_imu_init(&id);
 	put("motion sensor id=");

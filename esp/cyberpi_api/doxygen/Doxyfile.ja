@@ -1,0 +1,11 @@
+# 日本語版（コメントのうち \~japanese の部分を使う）
+@INCLUDE               = Doxyfile.common
+OUTPUT_LANGUAGE        = Japanese
+HTML_OUTPUT            = ja
+PROJECT_NAME           = "CyberPi + mBot2 C 言語 API"
+PROJECT_BRIEF          = "TOPPERS/FMP3（ESP32）用"
+
+# 確かめた範囲の印（hwtested: 実機で確認，hwlimited: 一部だけ，untested: 解析だけ）
+ALIASES               += hwtested="@par 確認^^実機で確かめた。"
+ALIASES               += hwlimited="@xrefitem hwlimited \"確認（実機で一部だけ）\" \"実機で一部だけ確かめた関数\" "
+ALIASES               += untested="@xrefitem untested \"確認\" \"実機で確かめていないもの\" 純正ファームウェアの解析だけ。番号と引数の型は確かだが，動作は確かめていない。"

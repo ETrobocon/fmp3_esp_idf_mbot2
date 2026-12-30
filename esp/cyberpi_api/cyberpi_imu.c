@@ -21,6 +21,10 @@
 #define ID_A			0x0FU
 #define ID_B			0x2EU
 
+#define ZERO_SAMPLES	50			/* 静止時の角速度を平均する回数 */
+#define ZERO_INTERVAL_MS	10U
+#define ZERO_SPREAD		300			/* これ以上ばらつけば動いていると見なす（1/100 度/秒） */
+
 bool
 cyberpi_imu_init(uint8_t *id)
 {
@@ -156,4 +160,66 @@ cyberpi_imu_tilt(const cyberpi_imu_t *v, int32_t *roll, int32_t *pitch)
 	/*  裏返す（z が正）と，roll だけが ±90 度を超える */
 	*roll = atan2_ddeg(x, (z > 0) ? -hypot2(y, z) : hypot2(y, z));
 	*pitch = atan2_ddeg(-y, hypot2(x, z));
+}
+
+void
+cyberpi_yaw_init(cyberpi_yaw_t *y)
+{
+	int		i;
+
+	for (i = 0; i < 3; i++) {
+		y->zero[i] = 0;
+	}
+	y->zero_ok = false;
+	y->last = 0;
+	y->sum = 0;
+}
+
+bool
+cyberpi_yaw_zero(cyberpi_yaw_t *y)
+{
+	cyberpi_imu_t	v;
+	int32_t			sum[3] = { 0, 0, 0 }, lo[3], hi[3];
+	int				n, i;
+	bool			still = true;
+
+	for (n = 0; n < ZERO_SAMPLES; n++) {
+		if (!cyberpi_imu_read(&v)) {
+			return false;
+		}
+		for (i = 0; i < 3; i++) {
+			lo[i] = (n == 0 || v.gyro[i] < lo[i]) ? v.gyro[i] : lo[i];
+			hi[i] = (n == 0 || v.gyro[i] > hi[i]) ? v.gyro[i] : hi[i];
+			sum[i] += v.gyro[i];
+		}
+		cyberpi_port_delay_ms(ZERO_INTERVAL_MS);
+	}
+	for (i = 0; i < 3; i++) {
+		still = still && hi[i] - lo[i] < ZERO_SPREAD;
+	}
+	for (i = 0; still && i < 3; i++) {
+		y->zero[i] = (sum[i] + ((sum[i] >= 0) ? ZERO_SAMPLES / 2 : -ZERO_SAMPLES / 2)) / ZERO_SAMPLES;
+	}
+	y->zero_ok = y->zero_ok || still;
+	y->last = 0;
+	y->sum = 0;
+	return still;
+}
+
+void
+cyberpi_yaw_update(cyberpi_yaw_t *y, cyberpi_imu_t *v, uint32_t dt_us)
+{
+	int		i;
+
+	for (i = 0; i < 3; i++) {
+		v->gyro[i] -= y->zero[i];
+	}
+	y->sum += (int64_t) (y->last + v->gyro[2]) * (int64_t) dt_us / 2;
+	y->last = v->gyro[2];
+}
+
+int32_t
+cyberpi_yaw_ddeg(const cyberpi_yaw_t *y)
+{
+	return (int32_t) (y->sum / 10000000);
 }

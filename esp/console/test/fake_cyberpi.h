@@ -24,6 +24,7 @@ typedef struct {
 	uint8_t		madctl, colmod;
 	bool		display_on, awake;
 	uint32_t	ms;					/* 待った時間の合計 */
+	uint8_t		shake;				/* 待つたびに z まわりの角速度の上位バイトと XOR する */
 } fake_t;
 
 extern fake_t	fake;

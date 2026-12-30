@@ -1,0 +1,129 @@
+/**
+ * \~english
+ * @mainpage
+ *
+ * <a href="../ja/index.html">日本語</a>
+ *
+ * C API for the CyberPi main unit, the mBot2 Shield, the ultrasonic sensor and the Quad RGB sensor.
+ * Include cyberpi_api.h to use everything. See the "Topics" page for the functions by subject.
+ *
+ * @section usage Example
+ *
+ * @code{.c}
+ * #include "cyberpi_api.h"
+ *
+ * // Go forward at 30 rpm until something comes near
+ * void
+ * run_until_near(void)
+ * {
+ *     mbot2_dev_t sh = { -1, 0U }, us = { -1, 0U };
+ *     int32_t     mm;
+ *
+ *     mbot2_uart_init();
+ *     mbot2_motor_stop(&sh);                  // The motors may still be turning
+ *     if (!mbot2_shield_probe(&sh, 1000U) || !mbot2_ultrasonic_init(&us, 1000U)) {
+ *         return;
+ *     }
+ *     while (mbot2_ultrasonic_mm(&us, &mm) && mm > 200) {
+ *         (void) mbot2_drive(&sh, 30, 30, 300U);  // The Shield stops after 300 ms unless this is repeated
+ *         mbot2_uart_wait_ms(50U);
+ *     }
+ *     mbot2_motor_stop(&sh);
+ * }
+ * @endcode
+ *
+ * For the main unit, call cyberpi_port_init(), cyberpi_board_init() and cyberpi_lcd_init() in this order.
+ * Then call cyberpi_light_init() and cyberpi_imu_init() if you use those sensors.
+ *
+ * @section rules Rules
+ *
+ * - **Call everything from one task.** No locking is done. A stack of 4096 bytes has been confirmed to be enough.
+ * - **Arguments out of range are not clipped.** The `mbot2_` functions that send commands send nothing and return false.
+ * - **For the `mbot2_` commands, true only means "sent".** Whether the device accepted the command is unknown. For functions that read, true means that a valid reply arrived.
+ * - **No floating point is used.** Values with a fraction are passed as integers, for example multiplied by 1000.
+ * - **Motor commands without a time run until they are stopped**, even if CyberPi is reset. Send a stop at the start and the end of a program.
+ *
+ * @section verification Verification
+ *
+ * Each function shows how far it has been confirmed. All checks were made with the same single unit.
+ *
+ * - Confirmed on hardware: the operation or the reply was confirmed.
+ * - @ref hwlimited "Partly confirmed on hardware": what was confirmed is written there.
+ * - @ref untested "Not confirmed on hardware": known only from the analysis of the official firmware.
+ *
+ * \~japanese
+ * @mainpage
+ *
+ * <a href="../en/index.html">English</a>
+ *
+ * CyberPi 本体と，mBot2 Shield・超音波センサー・Quad RGB センサーを C 言語から使うための API です。
+ * cyberpi_api.h を 1 つ読み込めば全部使えます。機能ごとの関数は「トピック」のページにあります。
+ *
+ * @section usage 使い方
+ *
+ * @code{.c}
+ * #include "cyberpi_api.h"
+ *
+ * // 前に物が来るまで，30rpm で進む
+ * void
+ * run_until_near(void)
+ * {
+ *     mbot2_dev_t sh = { -1, 0U }, us = { -1, 0U };
+ *     int32_t     mm;
+ *
+ *     mbot2_uart_init();
+ *     mbot2_motor_stop(&sh);                  // 前の指令で回っているかもしれない
+ *     if (!mbot2_shield_probe(&sh, 1000U) || !mbot2_ultrasonic_init(&us, 1000U)) {
+ *         return;
+ *     }
+ *     while (mbot2_ultrasonic_mm(&us, &mm) && mm > 200) {
+ *         (void) mbot2_drive(&sh, 30, 30, 300U);  // 送り直しが途切れれば，300ms で Shield が止める
+ *         mbot2_uart_wait_ms(50U);
+ *     }
+ *     mbot2_motor_stop(&sh);
+ * }
+ * @endcode
+ *
+ * 本体の機能は， cyberpi_port_init(), cyberpi_board_init(), cyberpi_lcd_init() の順に初期化します。
+ * 光センサーとモーションセンサーを使うときは，続けて cyberpi_light_init() と cyberpi_imu_init() を呼びます。
+ *
+ * @section rules 決まり
+ *
+ * - **1 つのタスクから呼びます。** 排他はしません。タスクのスタックは 4096 バイトで確認しています。
+ * - **範囲外の引数は切り詰めません。** `mbot2_` で始まる命令の関数は，何も送らずに false を返します。
+ * - **`mbot2_` で始まる命令の true は「送った」ことだけを表します。** 装置が受け付けたかは分かりません。読む関数の true は，正しい応答が届いたことを表します。
+ * - **浮動小数点は使いません。** 小数のある値は，1000 倍などの整数で受け渡しします。
+ * - **時間を指定しない回転の命令は，止めるまで続きます。** CyberPi をリセットしても止まりません。プログラムの始めと終わりに停止を送ってください。
+ *
+ * @section verification 確かめた範囲
+ *
+ * どこまで確かめたかを，関数ごとに書いています。確認はすべて同じ 1 台で行いました。
+ *
+ * - 実機で確かめた: 動作か応答を確かめたもの。
+ * - @ref hwlimited "実機で一部だけ確かめた": 確かめた内容を書いています。
+ * - @ref untested "実機で確かめていない": 純正ファームウェアの解析だけのもの。
+ */
+
+/**
+ * \~english  @defgroup cyberpi CyberPi main unit
+ * \~japanese @defgroup cyberpi CyberPi 本体
+ */
+
+/**
+ * \~english  @defgroup mbot2 mBot2 devices connected by UART
+ * \~japanese @defgroup mbot2 mBot2（UART でつながる装置）
+ */
+
+/**
+ * \~english  @defgroup cyberpi_parts Building blocks for control
+ * \~japanese @defgroup cyberpi_parts 動かし方の部品
+ * \~english  They do not touch the hardware.
+ * \~japanese ハードウェアに触りません。
+ */
+
+/**
+ * \~english  @defgroup cyberpi_low Lower layers
+ * \~japanese @defgroup cyberpi_low 下の層
+ * \~english  Used inside the API. Applications normally do not call them.
+ * \~japanese API の内部で使うもの。アプリケーションからは，ふつう呼びません。
+ */

@@ -169,6 +169,16 @@
             }
         },
         {
+            "name": "seam-lx6-cyberpi-api",
+            "inherits": "seam-lx6-cyberpi-demo",
+            "displayName": "無印ESP32(LX6) seam CyberPi + mBot2 C 言語 API 確認",
+            "description": "CyberPi 本体・mBot2 Shield・超音波・Quad RGB センサーの C 言語 API（esp/cyberpi_api/cyberpi_api.h）を，USB シリアル（UART0 115200bps）から 1 関数ずつ呼ぶ確認アプリ（esp/demo_cyberpi/app/api_check）。自分のアプリのひな形にもなる。起動時は値を読むだけで，何も動かさない。GOLDEN_STATUS=NO_ABSOLUTE_GOLDEN。使い方は docs/cyberpi-api.md。",
+            "binaryDir": "${sourceDir}/build/seam-lx6-cyberpi-api",
+            "cacheVariables": {
+                "A1_CYBERPI_APP": "api_check"
+            }
+        },
+        {
             "name": "seam-s3-m5-wifi",
             "inherits": "seam-base",
             "displayName": "S3(CoreS3) M5 表示＋センサ＋Wi-Fi 合成 seam — 段階1(a)",
@@ -579,6 +589,10 @@
         {
             "name": "seam-lx6-cyberpi-audio",
             "configurePreset": "seam-lx6-cyberpi-audio"
+        },
+        {
+            "name": "seam-lx6-cyberpi-api",
+            "configurePreset": "seam-lx6-cyberpi-api"
         },
         {
             "name": "seam-lx6-m5-wifi",

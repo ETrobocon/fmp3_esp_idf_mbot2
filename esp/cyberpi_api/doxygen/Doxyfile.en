@@ -1,0 +1,11 @@
+# 英語版（コメントのうち \~english の部分を使う）
+@INCLUDE               = Doxyfile.common
+OUTPUT_LANGUAGE        = English
+HTML_OUTPUT            = en
+PROJECT_NAME           = "CyberPi + mBot2 C API"
+PROJECT_BRIEF          = "for TOPPERS/FMP3 on ESP32"
+
+# 確かめた範囲の印（hwtested: 実機で確認，hwlimited: 一部だけ，untested: 解析だけ）
+ALIASES               += hwtested="@par Verification^^Confirmed on hardware."
+ALIASES               += hwlimited="@xrefitem hwlimited \"Verification (partly confirmed on hardware)\" \"Functions partly confirmed on hardware\" "
+ALIASES               += untested="@xrefitem untested \"Verification\" \"Items not confirmed on hardware\" Analysis of the official firmware only: the number and the argument types are certain, but the behavior has not been confirmed."
