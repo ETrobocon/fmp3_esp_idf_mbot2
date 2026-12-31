@@ -43,6 +43,21 @@
  * - **No floating point is used.** Values with a fraction are passed as integers, for example multiplied by 1000.
  * - **Motor commands without a time run until they are stopped**, even if CyberPi is reset. Send a stop at the start and the end of a program.
  *
+ * @section build Building and writing
+ *
+ * The steps are the same on macOS and Linux. Run them in the top folder of the repository.
+ *
+ * @code{.sh}
+ * cmake --preset seam-lx6-cyberpi-api && cmake --build --preset seam-lx6-cyberpi-api
+ *
+ * # Write the application (PORT is /dev/cu.usbserial-* on macOS and /dev/ttyUSB* on Linux)
+ * python -m esptool --chip esp32 --port PORT --baud 230400 \
+ *     write_flash --flash_mode dio --flash_size 8MB --flash_freq 40m \
+ *     0x10000 build/seam-lx6-cyberpi-api/xip/app_xip.bin
+ * @endcode
+ *
+ * The first time, the tools must be installed and the bootloader must be written too. This overwrites the official firmware, so make a backup first. See docs/cyberpi-api.md (in Japanese) for all the steps.
+ *
  * @section verification Verification
  *
  * Each function shows how far it has been confirmed. All checks were made with the same single unit.
@@ -94,6 +109,21 @@
  * - **`mbot2_` で始まる命令の true は「送った」ことだけを表します。** 装置が受け付けたかは分かりません。読む関数の true は，正しい応答が届いたことを表します。
  * - **浮動小数点は使いません。** 小数のある値は，1000 倍などの整数で受け渡しします。
  * - **時間を指定しない回転の命令は，止めるまで続きます。** CyberPi をリセットしても止まりません。プログラムの始めと終わりに停止を送ってください。
+ *
+ * @section build ビルドと書込み
+ *
+ * macOS と Linux で同じ手順です。リポジトリのいちばん上のフォルダーで実行します。
+ *
+ * @code{.sh}
+ * cmake --preset seam-lx6-cyberpi-api && cmake --build --preset seam-lx6-cyberpi-api
+ *
+ * # アプリを書き込む（PORT は macOS なら /dev/cu.usbserial-*，Linux なら /dev/ttyUSB*）
+ * python -m esptool --chip esp32 --port PORT --baud 230400 \
+ *     write_flash --flash_mode dio --flash_size 8MB --flash_freq 40m \
+ *     0x10000 build/seam-lx6-cyberpi-api/xip/app_xip.bin
+ * @endcode
+ *
+ * 初めてのときは，道具の準備と，ブートローダーの書込みも要ります。純正ファームウェアは上書きされるので，先に控えを取ってください。すべての手順は docs/cyberpi-api.md にあります。
  *
  * @section verification 確かめた範囲
  *

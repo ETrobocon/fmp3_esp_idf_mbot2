@@ -22,7 +22,7 @@ for lang in "$@"; do
 	esac
 done
 command -v doxygen >/dev/null || {
-	echo "doxygen が見つかりません（macOS: brew install doxygen）" >&2
+	echo "doxygen が見つかりません（macOS: brew install doxygen，Debian・Ubuntu: sudo apt install doxygen）" >&2
 	exit 1
 }
 

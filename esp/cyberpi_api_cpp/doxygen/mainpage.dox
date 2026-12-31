@@ -53,6 +53,22 @@
  * - cyberpi_api::Servo is an addition for the servo ports S1 to S4.
  * - DC motors, the LED strip, the microphone and so on are used through the C API. See @ref cpp_bridge.
  *
+ * @section build Building and writing
+ *
+ * The steps are the same on macOS and Linux. Run them in the top folder of the repository.
+ *
+ * @code{.sh}
+ * cmake --preset seam-lx6-cyberpi-cpp && cmake --build --preset seam-lx6-cyberpi-cpp
+ *
+ * # Write the application (PORT is /dev/cu.usbserial-* on macOS and /dev/ttyUSB* on Linux)
+ * python -m esptool --chip esp32 --port PORT --baud 230400 \
+ *     write_flash --flash_mode dio --flash_size 8MB --flash_freq 40m \
+ *     0x10000 build/seam-lx6-cyberpi-cpp/xip/app_xip.bin
+ * @endcode
+ *
+ * The first time, the tools must be installed and the bootloader must be written too. This overwrites the official firmware, so make a backup first. See docs/cyberpi-cpp-api.md (in Japanese) for all the steps.
+ * The preset `seam-lx6-cyberpi-sample_cpp5` is a line-tracing demo. Copy its folder (esp/demo_cyberpi/app/sample_cpp5) to start your own application.
+ *
  * @section verification Verification
  *
  * Each method shows how far it has been confirmed. All hardware checks were made with the same single unit.
@@ -111,6 +127,22 @@
  * - cyberpi_api::ColorSensor は，Quad RGB の 4 個のうちの 1 個を使います（指定しなければ R1）。4 個すべてを使うこともできます。
  * - cyberpi_api::Servo は，サーボのポート S1〜S4 のために加えたものです。
  * - DC モータ，LED テープ，マイクなどは，C 言語 API で使います。 @ref cpp_bridge を見てください。
+ *
+ * @section build ビルドと書込み
+ *
+ * macOS と Linux で同じ手順です。リポジトリのいちばん上のフォルダーで実行します。
+ *
+ * @code{.sh}
+ * cmake --preset seam-lx6-cyberpi-cpp && cmake --build --preset seam-lx6-cyberpi-cpp
+ *
+ * # アプリを書き込む（PORT は macOS なら /dev/cu.usbserial-*，Linux なら /dev/ttyUSB*）
+ * python -m esptool --chip esp32 --port PORT --baud 230400 \
+ *     write_flash --flash_mode dio --flash_size 8MB --flash_freq 40m \
+ *     0x10000 build/seam-lx6-cyberpi-cpp/xip/app_xip.bin
+ * @endcode
+ *
+ * 初めてのときは，道具の準備と，ブートローダーの書込みも要ります。純正ファームウェアは上書きされるので，先に控えを取ってください。すべての手順は docs/cyberpi-cpp-api.md にあります。
+ * preset `seam-lx6-cyberpi-sample_cpp5` はライントレースのデモです。自分のアプリは，そのフォルダー（esp/demo_cyberpi/app/sample_cpp5）を写して作れます。
  *
  * @section verification 確かめた範囲
  *

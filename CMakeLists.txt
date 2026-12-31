@@ -2026,8 +2026,13 @@ endif()
 #
 option(A1_CYBERPI_DEMO "CyberPi sample1 demo (A1_CHIP=esp32, A1_VARIANT=smp)" OFF)
 set(A1_CYBERPI_APP "cyberpi_sample1" CACHE STRING
-    "CyberPi app: cyberpi_sample1 (demo) | mbot2_motor (mBot2 Shield motor check) | audio_check (speaker and microphone check) | api_check (all C API functions) | cpp_check (C++ API, SPIKE style)")
-set_property(CACHE A1_CYBERPI_APP PROPERTY STRINGS cyberpi_sample1 mbot2_motor audio_check api_check cpp_check)
+    "CyberPi app: cyberpi_sample1 (demo) | mbot2_motor (mBot2 Shield motor check) | audio_check (speaker and microphone check) | api_check (all C API functions) | cpp_check (C++ API, SPIKE style) | sample_cpp5 (line trace sample of spike-rt, C++ API)")
+#  C 言語 API（cyberpi_api.h）だけを使うアプリと，C++ API も使うアプリ。自分のアプリを足すときは，
+#  esp/demo_cyberpi/app/<名前>/ を作って，どちらかに名前を足す（docs/cyberpi-api.md・docs/cyberpi-cpp-api.md）
+set(_a1_cyberpi_c_apps   api_check)
+set(_a1_cyberpi_cpp_apps cpp_check sample_cpp5)
+set(_a1_cyberpi_apps     cyberpi_sample1 mbot2_motor audio_check ${_a1_cyberpi_c_apps} ${_a1_cyberpi_cpp_apps})
+set_property(CACHE A1_CYBERPI_APP PROPERTY STRINGS ${_a1_cyberpi_apps})
 set(A1_CYBERPI_SELFTEST_KEYS "" CACHE STRING "CyberPi demo self-test: keys pushed into port 2 after boot")
 set(A1_CYBERPI_NC_STALL_AFTER_MS "" CACHE STRING "CyberPi demo test: stop feeding the watchdog after N ms")
 option(A1_CYBERPI_ALLOW_NO_BOARD "CyberPi demo test: keep running without the LCD and buttons (QEMU)" OFF)
@@ -2037,12 +2042,15 @@ if(A1_CYBERPI_DEMO)
             "（指定 chip=${A1_CHIP} variant=${A1_VARIANT}）")
     endif()
     #  アプリは固定（下の smp 分岐の既定値より先に決める）
-    if(NOT A1_CYBERPI_APP MATCHES "^(cyberpi_sample1|mbot2_motor|audio_check|api_check|cpp_check)$")
-        message(FATAL_ERROR "A1_CYBERPI_APP=${A1_CYBERPI_APP} は未対応（cyberpi_sample1 | mbot2_motor | audio_check | api_check | cpp_check）")
+    if(NOT A1_CYBERPI_APP IN_LIST _a1_cyberpi_apps)
+        message(FATAL_ERROR "A1_CYBERPI_APP=${A1_CYBERPI_APP} は未対応（${_a1_cyberpi_apps}）")
     endif()
     set(A1_APP     ${A1_CYBERPI_APP})
     set(A1_APPDIR  ${CMAKE_SOURCE_DIR}/esp/demo_cyberpi/app/${A1_CYBERPI_APP})
     set(A1_APP_CFG ${A1_CYBERPI_APP})
+    if(EXISTS ${A1_APPDIR}/app.cfg)
+        set(A1_APP_CFG app)                 # SPIKE 用のサンプルと同じ名前（app.cfg・app.cpp・app.h）
+    endif()
     #  esp32/smp の golden（test_int1）とは別物なので，下の汚染 assert の対象から外す
     set(_a1_is_golden OFF)
     list(APPEND A1_EXTRA_DEFS TOPPERS_BOARD_CYBERPI)
@@ -2391,7 +2399,7 @@ else()
     if(A1_CYBERPI_DEMO)
         #  cfg が INCLUDE("sample1.cfg") と sample1.h を引く
         list(APPEND FMP3_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/fmp3/fmp3_core/sample)
-        if(A1_CYBERPI_APP STREQUAL "cpp_check")
+        if(A1_CYBERPI_APP IN_LIST _a1_cyberpi_cpp_apps)
             #  cfg が INCLUDE("libcpp.cfg") を引く
             list(APPEND FMP3_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/esp/cyberpi_api_cpp/src)
         endif()
@@ -3336,7 +3344,7 @@ else()
                 ${R}/esp/cyberpi_api/cyberpi_audio.c
                 ${R}/esp/cyberpi_api/audio_dsp.c
                 ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
-        elseif(A1_CYBERPI_APP MATCHES "^(api_check|cpp_check)$")
+        elseif(A1_CYBERPI_APP IN_LIST _a1_cyberpi_c_apps OR A1_CYBERPI_APP IN_LIST _a1_cyberpi_cpp_apps)
             #  C 言語 API（cyberpi_api.h）の全ソース。自分のアプリでも同じ並びを使う
             list(APPEND _seam_srcs
                 ${R}/fmp3/fmp3_core/syssvc/serial.c
@@ -3359,7 +3367,7 @@ else()
                 ${R}/esp/cyberpi_api/line_follow.c
                 ${R}/esp/cyberpi_api/arm_jog.c
                 ${R}/esp/demo_cyberpi/demo_restart_esp32.c)
-            if(A1_CYBERPI_APP STREQUAL "cpp_check")
+            if(A1_CYBERPI_APP IN_LIST _a1_cyberpi_cpp_apps)
                 #  アプリは C++（下の cyberpi_cxx に入れる）。スピーカーのアンプの切替えだけ，
                 #  C++ API の排他を通す関数に付け替える（ソースは無改変）。
                 list(REMOVE_ITEM _seam_srcs ${A1_APPDIR}/${A1_APP}.c)
@@ -3599,10 +3607,18 @@ set(A1_CONSUMER_DEPS seam_objs seam_start)
 #  CyberPi の C++ API（esp/cyberpi_api_cpp。SPIKE の C++ API に似せたもの）と，それを使うアプリ。
 #  コンストラクタの表（.ctors）を集める esp32_xip_m5.ld でリンクする（下の A1_LINK_ARGS）。
 #
-if(A1_CYBERPI_DEMO AND A1_CYBERPI_APP STREQUAL "cpp_check")
+if(A1_CYBERPI_DEMO AND A1_CYBERPI_APP IN_LIST _a1_cyberpi_cpp_apps)
     enable_language(CXX)
+    #  アプリのフォルダーと，その 1 つ下のフォルダーの .cpp を全部使う（SPIKE 用のサンプルと同じ置き方）
+    file(GLOB _a1_cyberpi_app_cxx CONFIGURE_DEPENDS ${A1_APPDIR}/*.cpp ${A1_APPDIR}/*/*.cpp)
+    set(_a1_cyberpi_app_inc ${A1_APPDIR})
+    foreach(_f IN LISTS _a1_cyberpi_app_cxx)
+        get_filename_component(_d ${_f} DIRECTORY)
+        list(APPEND _a1_cyberpi_app_inc ${_d})
+    endforeach()
+    list(REMOVE_DUPLICATES _a1_cyberpi_app_inc)
     add_library(cyberpi_cxx OBJECT
-        ${A1_APPDIR}/${A1_APP}.cpp
+        ${_a1_cyberpi_app_cxx}
         ${R}/esp/cyberpi_api_cpp/src/libcpp.cpp
         ${R}/esp/cyberpi_api_cpp/src/libcpp_rt.cpp
         ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_ColorSensor.cpp
@@ -3615,7 +3631,7 @@ if(A1_CYBERPI_DEMO AND A1_CYBERPI_APP STREQUAL "cpp_check")
         ${R}/esp/cyberpi_api_cpp/src/cyberpi_api_UltrasonicSensor.cpp)
     target_link_libraries(cyberpi_cxx PRIVATE seam_common)
     target_include_directories(cyberpi_cxx PRIVATE
-        ${A1_APPDIR} ${R}/esp/cyberpi_api_cpp ${R}/esp/cyberpi_api_cpp/src)
+        ${_a1_cyberpi_app_inc} ${R}/esp/cyberpi_api_cpp ${R}/esp/cyberpi_api_cpp/src)
     target_compile_options(cyberpi_cxx PRIVATE
         -Wextra -fno-exceptions -fno-rtti -fno-threadsafe-statics -std=gnu++17)
     add_dependencies(cyberpi_cxx generate_cfg_gen_files)

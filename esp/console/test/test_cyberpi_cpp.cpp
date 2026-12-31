@@ -21,6 +21,8 @@
 #include "Servo.h"
 #include "Speaker.h"
 #include "UltrasonicSensor.h"
+#include "app.h"
+#include "LineTracer.h"
 #define PROGMEM
 #include "lgfx/Fonts/glcdfont.h"
 #include "kernel_cfg.h"
@@ -73,6 +75,7 @@ static int		initOrder, stopOrder, probes;
 static uint16_t	quad[MBOT2_QUAD_CH][3], keys;
 static mbot2_quad_t	quadNow;
 static int		messages;
+static double	speeds[3];
 static uint32_t	arrive;
 static uint8_t	eyes[MBOT2_ULTRASONIC_LEDS], led[CYBERPI_NUM_LED][3];
 static uint16_t	lcd[CYBERPI_LCD_H][CYBERPI_LCD_W];
@@ -86,6 +89,9 @@ record(const char *name, int motor, double value)
 	snprintf(sent.name, sizeof(sent.name), "%s", name);
 	sent.motor = motor;
 	sent.value = value;
+	if (strcmp(name, "speed") == 0) {
+		speeds[motor] = value;
+	}
 	return !fail;
 }
 
@@ -116,6 +122,7 @@ bool mbot2_servo_release(const mbot2_dev_t *, int n) { return record("free", n, 
 bool mbot2_ultrasonic_mm(const mbot2_dev_t *, int32_t *v) { *v = distance; return !fail; }
 bool mbot2_ultrasonic_led_set(const mbot2_dev_t *, const uint8_t v[MBOT2_ULTRASONIC_LEDS]) { memcpy(eyes, v, sizeof(eyes)); return !fail; }
 bool mbot2_quad_rgb(const mbot2_dev_t *, uint16_t v[MBOT2_QUAD_CH][3]) { reads++; memcpy(v, quad, sizeof(quad)); return !fail; }
+ER ext_tsk(void) { return E_OK; }
 bool mbot2_quad_read(const mbot2_dev_t *, mbot2_quad_t *v) { reads++; if (!fail) { *v = quadNow; } return !fail; }
 bool mbot2_quad_intensity(const mbot2_dev_t *, uint16_t v[MBOT2_QUAD_CH]) { if (!fail) { memcpy(v, quadNow.intensity, 8); } return !fail; }
 bool mbot2_quad_white(const mbot2_dev_t *, uint8_t v[MBOT2_QUAD_CH]) { if (!fail) { memcpy(v, quadNow.white, 4); } return !fail; }
@@ -541,6 +548,80 @@ test_color(void)
 	c.setDetectableColors(31, two);
 	c.getColor(hsv);
 	CHECK(hsv.h == 300);
+	return 0;
+}
+
+/*  デモ sample_cpp5。計算は line_follow.c（test_line_follow.c で試す）なので，車輪への渡し方と止まる条件を見る。
+ *  Shield の正は両方とも反時計回りで，右車輪は符号が逆になる */
+static int
+test_line_tracer(void)
+{
+	int32_t	percent;
+	int		n;
+	auto	set = [](uint8_t r2, uint8_t r1, uint8_t l1, uint8_t l2, int32_t offset) {
+		quadNow = { { 0U, 0U, 0U, 0U }, { r2, r1, l1, l2 }, { 0U, 0U, 0U, 0U }, offset };
+	};
+	auto	is = [](double left, double right) { return near(speeds[1], left, 1e-4) && near(speeds[2], -right, 1e-4); };
+
+	CHECK(!LineTracer_Configure(EPort::PORT_EM1, EPort::PORT_EM2, EPort::PORT_S1));
+	CHECK(!LineTracer_IsOnLine(&percent));
+	CHECK(LineTracer_Configure(EPort::PORT_EM1, EPort::PORT_EM2, EPort::PORT_MBUILD2));
+	set(1U, 0U, 0U, 1U, 0);
+	CHECK(LineTracer_IsOnLine(&percent) && percent == 0);
+	tracer_task(0);
+	CHECK(is(30, 30));
+	set(1U, 1U, 0U, 0U, 128);								/* 車体が右 → 左へ曲がる */
+	CHECK(LineTracer_IsOnLine(&percent) && percent == 25);
+	tracer_task(0);
+	CHECK(is(15, 45));
+	set(0U, 0U, 1U, 1U, -128);
+	tracer_task(0);
+	CHECK(is(45, 15));
+
+	set(1U, 1U, 1U, 1U, 0);									/* 見失っても 0.5 秒は最後の向きに探す */
+	CHECK(!LineTracer_IsOnLine(&percent));
+	for (int i = 0; i < 25; i++) {
+		tracer_task(0);
+		CHECK(is(45, 15) && !LineTracer_IsStopped());
+	}
+	tracer_task(0);
+	CHECK(LineTracer_IsStopped() && last("release", 2, 0));
+	n = calls;
+	set(1U, 0U, 0U, 1U, 0);
+	tracer_task(0);												/* 止まった後は，線が見えても動かない */
+	CHECK(calls == n);
+
+	LineTracer_Reset();												/* やり直せる */
+	CHECK(!LineTracer_IsStopped());
+	tracer_task(0);
+	CHECK(is(30, 30));
+	set(0U, 0U, 0U, 0U, 0);
+	CHECK(!LineTracer_IsOnLine(&percent));
+	for (int i = 0; i < 26; i++) {
+		CHECK(!LineTracer_IsStopped());
+		tracer_task(0);
+	}
+	CHECK(LineTracer_IsStopped() && last("release", 2, 0));
+
+	LineTracer_Reset();												/* 続けて 3 回読めなければ止まる */
+	set(1U, 0U, 0U, 1U, 0);
+	for (int i = 0; i < 3; i++) {
+		fail = true;
+		tracer_task(0);
+		tracer_task(0);
+		CHECK(!LineTracer_IsStopped() && !LineTracer_IsOnLine(&percent));
+		fail = false;
+		tracer_task(0);
+	}
+	fail = true;
+	for (int i = 0; i < 3; i++) {
+		CHECK(!LineTracer_IsStopped());
+		tracer_task(0);
+	}
+	fail = false;
+	CHECK(LineTracer_IsStopped() && last("release", 2, 0));
+	LineTracer_Stop();
+	CHECK(last("release", 2, 0));
 	return 0;
 }
 
@@ -1005,7 +1086,7 @@ main(void)
 {
 	static const struct { const char *name; int (*fn)(void); } t[] = {
 		{ "start", test_start }, { "clock", test_clock }, { "motor", test_motor }, { "servo", test_servo }, { "color", test_color }, { "quad", test_quad },
-		
+		{ "line_tracer", test_line_tracer },
 		{ "ultrasonic", test_ultrasonic }, { "hub", test_hub }, { "display", test_display }, { "draw", test_draw },
 		{ "imu", test_imu }, { "speaker", test_speaker }, { "heap", test_heap }
 	};

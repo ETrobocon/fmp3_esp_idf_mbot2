@@ -41,9 +41,121 @@ run_until_near(void)
 - **浮動小数点は使いません。** 小数のある値は、1000 倍などの整数で受け渡しします（`milli_rpm`、`mv` など）。
 - **時間を指定しない回転の命令は、止めるまで続きます。** `mbot2_motor_speed()`、`mbot2_motor_power()`、`mbot2_dc_power()` などです。CyberPi をリセットしても Shield は回し続けるので、起動時と終了時に停止を送ってください。できれば、時間を指定できる `mbot2_drive()` を使います。
 
+## ビルドと書込み
+
+macOS と Linux で同じ手順です。C 言語 API のアプリも [C++ API](cyberpi-cpp-api.md) のアプリも、この手順で組みます。
+
+### 1. 道具を入れる（最初の 1 回）
+
+| | macOS（[Homebrew](https://brew.sh/)） | Linux（Debian・Ubuntu） |
+|---|---|---|
+| 道具 | `brew install git cmake ninja python3` | `sudo apt install git cmake ninja-build python3 python3-venv locales libusb-1.0-0` |
+| ロケール | 不要 | `sudo locale-gen en_US.UTF-8`（Debian では `sudo dpkg-reconfigure locales` で選ぶ） |
+| シリアルポート | 不要 | `sudo usermod -aG dialout $USER` の後、ログインし直す |
+
+CMake は 3.21 以上が必要です。macOS と、Ubuntu 24.04（arm64）でビルドを確かめています。成果物は、リンクの順番が OS で違うため、macOS と Linux でバイト単位では一致しません。
+
+次に、リポジトリと ESP-IDF のツールを用意します。リポジトリのフォルダーで実行します。
+
+```bash
+git submodule update --init --recursive     # --recursive は必須。時間がかかる
+bash scripts/setup_wifi_ld_links.sh
+
+export IDF_TOOLS_PATH="$HOME/tools/espressif"
+python3 esp-idf/tools/idf_tools.py install --targets=esp32
+python3 esp-idf/tools/idf_tools.py install-python-env
+```
+
+ツールの場所は `~/tools/espressif` と決まっています。ESP-IDF v5.5 のツールがすでに `~/.espressif` にあるなら、入れ直さずにリンクでも使えます。
+`~/.espressif/tools/xtensa-esp-elf/esp-14.2.0_20260121` と `~/.espressif/python_env/idf5.5_py3.*_env` があることを確かめてください。
+
+```bash
+mkdir -p ~/tools && ln -s ~/.espressif ~/tools/espressif
+```
+
+### 2. ビルドする
+
+```bash
+cmake --preset seam-lx6-cyberpi-api && cmake --build --preset seam-lx6-cyberpi-api
+```
+
+`build/seam-lx6-cyberpi-api/xip/app_xip.bin` ができます。ほかのアプリは、preset の名前を替えます。
+
+| preset | アプリ |
+|---|---|
+| `seam-lx6-cyberpi-api` | C 言語 API の確認アプリ |
+| `seam-lx6-cyberpi-cpp` | C++ API の確認アプリ |
+| `seam-lx6-cyberpi-sample_cpp5` | [ライントレースのデモ](cyberpi-cpp-api.md#デモライントレースsample_cpp5)（C++） |
+| `seam-lx6-cyberpi-motor`、`seam-lx6-cyberpi-audio`、`seam-lx6-cyberpi-demo` | モータとセンサー、音、sample1 のデモ（[status.md](status.md)） |
+
+### 3. 書き込む
+
+CyberPi を USB でつなぎ、ポートの名前を調べます。
+
+```bash
+ls /dev/cu.usbserial-*      # macOS
+ls /dev/ttyUSB*             # Linux
+```
+
+Linux でポートが現れてすぐ消えるときは、点字ディスプレイ用の `brltty` が CH340 を横取りしていることがあります。使っていなければ `sudo apt remove brltty` で直ります。
+
+以下では、ポートと、ツールと一緒に入った Python を変数に入れておきます。
+
+```bash
+PORT=/dev/ttyUSB0           # 調べた名前にする
+PY=$(ls -d ~/tools/espressif/python_env/idf5.5_py3.*_env/bin/python | tail -1)
+```
+
+**初めて書き込むとき**は、純正ファームウェアの控えを取ってから、ブートローダーと一緒に書き込みます。**純正ファームウェアは上書きされます。**
+
+```bash
+$PY -m esptool --chip esp32 --port $PORT --baud 230400 read_flash 0 0x800000 cyberpi_stock.bin
+
+FLASH_SIZE=8MB bash esp/boot/build_seam_s3_bootloader_esp32.sh
+$PY -m esptool --chip esp32 --port $PORT --baud 230400 \
+    write_flash --flash_mode dio --flash_size 8MB --flash_freq 40m \
+    0x1000  esp/boot/seam_s3/build_8MB/bootloader/bootloader.bin \
+    0x8000  esp/boot/seam_s3/build_8MB/partition_table/partition-table.bin \
+    0x10000 build/seam-lx6-cyberpi-api/xip/app_xip.bin
+```
+
+2 行目で「Python virtual environment … not found」と出たら、`python3` の版が、ツールを入れたときと違います。`python3 esp-idf/tools/idf_tools.py install-python-env` をもう一度実行すると、今の版の分が加わります。
+
+純正に戻すときは、`write_flash 0x0 cyberpi_stock.bin` で控えを書き込みます。
+
+**2 回目から**は、アプリだけを書き込みます。
+
+```bash
+$PY -m esptool --chip esp32 --port $PORT --baud 230400 \
+    write_flash --flash_mode dio --flash_size 8MB --flash_freq 40m \
+    0x10000 build/seam-lx6-cyberpi-api/xip/app_xip.bin
+```
+
+書き込むとすぐに動き出します。モータを使うアプリでは、車体を浮かせておいてください。
+
+### 4. 出力を見る
+
+```bash
+$PY -m serial.tools.miniterm $PORT 115200       # 終わるときは Ctrl と ]
+```
+
+確認アプリ `seam-lx6-cyberpi-api` では、`help` と打つと命令の一覧が出ます。
+
+### 自分のアプリを作る
+
+1. `esp/demo_cyberpi/app/api_check/` を写して `esp/demo_cyberpi/app/myapp/` を作り、中のファイルを `myapp.c`・`myapp.cfg`・`myapp.h` に改名します。`.c` と `.cfg` の中のヘッダの名前も直します。
+2. `CMakeLists.txt` の `_a1_cyberpi_c_apps` に `myapp` を足します。
+3. ビルドします。
+
+```bash
+cmake --preset seam-lx6-cyberpi-api -DA1_CYBERPI_APP=myapp && cmake --build --preset seam-lx6-cyberpi-api
+```
+
+できるのは `build/seam-lx6-cyberpi-api/xip/app_xip.bin` です。`-DA1_CYBERPI_APP=` を付けなければ、確認アプリに戻ります。`.c` を 2 つ以上に分けるときは、2 つ目からを `CMakeLists.txt` の `_a1_cyberpi_c_apps` を調べている箇所のソース一覧に足します。
+
 ## 関数の説明書を作る（doxygen）
 
-各ヘッダには doxygen 形式のコメントが英語と日本語の両方で入っていて、言語ごとに HTML の説明書を作れます。doxygen が必要です（macOS なら `brew install doxygen`。1.18.0 で確認）。
+各ヘッダには doxygen 形式のコメントが英語と日本語の両方で入っていて、言語ごとに HTML の説明書を作れます。doxygen が必要です（macOS なら `brew install doxygen`、Debian・Ubuntu なら `sudo apt install doxygen`。1.18.0 と 1.9.8 で確認）。
 
 ```
 bash scripts/gen_cyberpi_api_docs.sh        # 英語と日本語の両方

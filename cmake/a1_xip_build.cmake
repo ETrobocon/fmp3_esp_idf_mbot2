@@ -105,10 +105,11 @@ file(REMOVE_RECURSE "${OBJDIR}")
 file(MAKE_DIRECTORY "${OBJDIR}")
 
 #  (1) libfmp3.a を展開（メンバ名は <base>.c.obj / <base>.S.obj）→ <base>.o に改名
+#      ar は GCC と同じツールチェーンのものを使う。macOS の ar は GNU 形式の書庫を正しく展開できない
+string(REGEX REPLACE "gcc$" "ar" A1_AR "${GCC}")
 run("ar x libfmp3.a"
     WORKDIR "${OBJDIR}"
-    CMD ${CMAKE_COMMAND} -E env "AR_UNUSED=1"
-        bash -c "ar x '${LIBFMP3}'")
+    CMD "${A1_AR}" x "${LIBFMP3}")
 #  fail-closed: basename 衝突は「黙って上書き」＝リンク対象が glob 順の偶然で
 #    決まる（M5GFX の Bus_Parallel8.cpp のように同名 TU が複数ディレクトリに実在
 #    する）。どちらが生き残るかが CMake 内部の列挙順に依存するのは検証不能なので、

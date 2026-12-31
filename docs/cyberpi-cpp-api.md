@@ -44,7 +44,7 @@ CLASS(CLS_PRC1){
 }
 ```
 
-ひな形は、確認アプリ `esp/demo_cyberpi/app/cpp_check/` です。ソースの一覧は `CMakeLists.txt` の `cpp_check` と `cyberpi_cxx` の節にあります。
+組み立て方は[ビルドと書込み](#ビルドと書込み)にあります。小さな例は[ライントレースのデモ](#デモライントレースsample_cpp5)です。
 
 ### 決まり
 
@@ -55,6 +55,91 @@ CLASS(CLS_PRC1){
 - メソッドは失敗を返しません。はじめに `hasError()` を、後から `cyberpi::getErrorCount()`（読めなかった・送れなかった回数）を調べます。
 - 例外、RTTI、標準出力（`printf`、`iostream`）は使えません。
 - `new` は 32KB の領域から確保します（`LIBCPP_HEAP_SIZE` で変えられます）。足りなくなると、モータを止めてカーネルを終わらせます。
+
+## ビルドと書込み
+
+道具の準備、書込み、出力の見方は、[C 言語 API の「ビルドと書込み」](cyberpi-api.md#ビルドと書込み)と同じです（macOS と Linux）。準備が済んでいれば、次のコマンドで組めます。
+
+```bash
+cmake --preset seam-lx6-cyberpi-cpp && cmake --build --preset seam-lx6-cyberpi-cpp
+```
+
+できるのは `build/seam-lx6-cyberpi-cpp/xip/app_xip.bin` です。2 回目からの書込みは次のとおりです（`$PY` と `$PORT` は C 言語 API の説明のもの）。
+
+```bash
+$PY -m esptool --chip esp32 --port $PORT --baud 230400 \
+    write_flash --flash_mode dio --flash_size 8MB --flash_freq 40m \
+    0x10000 build/seam-lx6-cyberpi-cpp/xip/app_xip.bin
+```
+
+### 自分のアプリを作る
+
+1. `esp/demo_cyberpi/app/sample_cpp5/` を写して、`esp/demo_cyberpi/app/myapp/` を作ります。
+2. `CMakeLists.txt` の `_a1_cyberpi_cpp_apps` に `myapp` を足します。
+3. ビルドします。
+
+```bash
+cmake --preset seam-lx6-cyberpi-cpp -DA1_CYBERPI_APP=myapp && cmake --build --preset seam-lx6-cyberpi-cpp
+```
+
+- できるのは `build/seam-lx6-cyberpi-cpp/xip/app_xip.bin` です。`-DA1_CYBERPI_APP=` を付けなければ、確認アプリに戻ります。
+- コンフィギュレーションファイルは `app.cfg` です（無ければ `myapp.cfg`）。
+- `myapp/` と、その 1 つ下のフォルダー（`myapp/LineTracer/` など）にある `.cpp` は、すべて自動で組み込みます。一覧に書く必要はありません。
+- オブジェクトファイルを 1 か所に集めてリンクするので、API やカーネルのソースと同じ名前（`Motor.cpp` は可、`serial.cpp`・`libcpp.cpp` などは不可）は使えません。重なるとビルドが止まります。
+
+## デモ：ライントレース（sample_cpp5）
+
+spike-rt の LEGO SPIKE 用サンプル [sample_cpp5](https://github.com/ETrobocon/spike-rt-RasPike-ART/tree/main/sdk/workspace/sample_cpp5) を移植したものです（MIT ライセンス。`LICENSE` を同じフォルダーに置いています）。Quad RGB センサーを使って、黒い線を追って走ります。
+ソースは `esp/demo_cyberpi/app/sample_cpp5/` にあります。
+
+```bash
+cmake --preset seam-lx6-cyberpi-sample_cpp5 && cmake --build --preset seam-lx6-cyberpi-sample_cpp5
+```
+
+書き込むのは `build/seam-lx6-cyberpi-sample_cpp5/xip/app_xip.bin` です。
+
+### 動かし方
+
+1. 白い紙の黒い線に、車体を線と平行に置きます。線がセンサーの**真ん中**を通るようにします。
+2. 画面に線からのずれ（%）が出ます。負なら車体が線の左、正なら右です。`-` は、線が見えていない印です。
+3. ジョイスティックを押し込んで離すと、走り出します。`-` のときは押しても走りません。
+4. もう一度押し込むと止まります。続けて何度でも試せます。
+
+次のときは自分で止まり、理由をシリアルに出します。
+
+| 理由 | 表示 |
+|---|---|
+| 4 個とも白のまま 0.5 秒たった（線から外れた） | `line lost` |
+| 4 個とも黒のまま 0.5 秒たった（太い横線か、持ち上げられた） | `all black` |
+| センサーが 3 回続けて応答しない | `no reply from the sensor` |
+
+**前に物があっても止まりません。** 止められるように、そばで見ていてください。
+
+### 制御
+
+`LineTracer.cpp` の周期タスク `tracer_task()` は、C 言語 API の [line_follow.c](../esp/cyberpi_api/line_follow.c) を呼びます。Quad RGB が 4 個の値から求めた線からのずれに比例して、左右の車輪に速度の差を付けます。
+
+- まっすぐのときは 30rpm（180 度/秒）、上限は 60rpm です。
+- 4 個とも白になると、最後に線が見えていた側へ曲がり続けて探します。4 個とも黒なら、まっすぐ進みます。
+- しきい値の調整は要りません。白黒とずれは、センサーが判定します。
+
+速さなどの値は `esp/cyberpi_api/line_follow.h` の `LINE_BASE_RPM` などで決まります。`seam-lx6-cyberpi-motor` のライントレースと共通なので、変えると両方に効きます。
+
+### 元のサンプルとの違い
+
+| 元（SPIKE） | 移植版 |
+|---|---|
+| 1 個のセンサーの反射光としきい値（`WHITE_BRIGHTNESS`・`BLACK_BRIGHTNESS`）で、線の縁を追う | 4 個のセンサーから求めたずれで、線の真ん中を追う（`line_follow.c`） |
+| パワーを指令する | `Motor::setSpeed()` で速度を指令する |
+| 100ms の周期 | 20ms。`line_follow.c` を模型で試した周期 |
+| 力センサーを押すと始まり、止める操作は無い | ジョイスティックの押込みで始め、もう一度押すと止まる。線から外れたときなどは自分で止まる。止まった後は、また始められる |
+| `PORT_B`・`PORT_A`・`PORT_E` | `PORT_EM1`・`PORT_EM2`・`PORT_MBUILD2` |
+| C 言語の API（`pup_motor_set_power()` など） | C++ API のクラス（`Motor`、`ColorSensor`） |
+| `main_task` は、走り出したら終わる | `main_task` が停止を見張る。止めるときは、`tracer_task` の終わりを待つ。待たないと、途中だった処理が、止めた後のモータをまた回すことがある |
+| `printf` | `syslog` |
+| `app.cfg` に TECS の設定がある | `libcpp.cfg` を読み込み、`CLASS` で囲む |
+
+`LineTracer_Configure()` にポートを渡し、周期ハンドラが `tracer_task` を起動して、速度の計算（`steering_amount_calculation()`）とモータの制御（`motor_drive_control()`）を順に行う構成は、元のままです。
 
 ## ポート
 
@@ -229,11 +314,7 @@ C++ 版は `build/cyberpi_cpp_api_docs/en/index.html` と `build/cyberpi_cpp_api
 
 preset `seam-lx6-cyberpi-cpp` は、USB シリアル（115200bps）から C++ API を 1 つずつ試すアプリです。
 
-```
-cmake --preset seam-lx6-cyberpi-cpp && cmake --build --preset seam-lx6-cyberpi-cpp
-```
-
-書込みの手順は [status.md](status.md) の CyberPi の節と同じです。
+組み方と書込みは[ビルドと書込み](#ビルドと書込み)にあります。
 
 - 起動すると、停止を送ってから値を読むだけで、何も動かしません。
 - `help` で命令の一覧が出ます。例：`info`、`speed 90 90 1000 0`、`color`、`heading 5000`、`text Hello`。
@@ -241,7 +322,7 @@ cmake --preset seam-lx6-cyberpi-cpp && cmake --build --preset seam-lx6-cyberpi-c
 
 ## 確かめた範囲
 
-確認は 2026-12-30 に、1 台で行いました。メソッドごとの範囲は、ヘッダと説明書に書いてあります。
+確認は 2026-12-30〜31 に、同じ 1 台で行いました。メソッドごとの範囲は、ヘッダと説明書に書いてあります。
 
 | 対象 | 方法 | 結果 |
 |---|---|---|
@@ -253,6 +334,8 @@ cmake --preset seam-lx6-cyberpi-cpp && cmake --build --preset seam-lx6-cyberpi-c
 | センサー自身の判定（明るさ・白黒・色） | 実機（白い紙の黒線の上） | 両端の L2・R2 が白、中央の L1・R1 が黒。まとめ読みと 1 つずつの読取りが一致 |
 | 線からのずれ | 実機（線の真上、左、右に手で置いた） | 真上で 0、左で約 -200、右で約 +100。自動送信でも同じ値。右へ少しずれただけで L1・R1 が両方とも黒の間は 0 |
 | 自動送信（全 5 項目、100ms ごとに 2 秒） | 実機 | どの項目も 21 回届き、止めた後の 0.5 秒は 0 回 |
+| デモ sample_cpp5 の走行（線を追う、ボタンで止まる、持ち上げると止まる、止まった後にまた始める） | 実機（床の上、目で確認） | 動いた |
+| デモ sample_cpp5（左右の速度の向きと大きさ、自分で止まる条件、やり直し） | ホスト単体テスト | PASS |
 | 校正・学習・照明の命令、センサー自身の判定の計算 | ホスト単体テスト | PASS |
 | 液晶に自由に描く（矩形、画像、文字、文字の格子） | 実機（普通の向き、目で確認） | 正しく出た。全体の塗りつぶしは約 16ms、48×48 の画像は約 4ms |
 | 同上、4 つの向き | 実機（エラーなく送れたことだけ）とホスト単体テスト | どの向きでも同じ絵になる（ホスト） |
@@ -263,4 +346,4 @@ cmake --preset seam-lx6-cyberpi-cpp && cmake --build --preset seam-lx6-cyberpi-c
 | 画面の数字・文字・スクロール・5×5 の模様、LED の赤・緑・青、440Hz と 880Hz の音 | 実機（目と耳で確認） | 正しく出た |
 | モータの符号・単位・制限・ストールの判断、色の判定、画面の向き、方位角の計算、`new` と `delete` など | ホスト単体テスト（`test_cyberpi_cpp.cpp`） | PASS |
 
-**未確認**: `ColorSensor` の `calibrate()`（C 言語 API では確認済み）・`study()`・照明の命令・`EReportMode::CHANGE`、床の上での走行、S1・S2 のサーボ、ストールしたときの `isStalled()`、`hold()` の保つ力、画面の向きの変更・1 画素の点灯・消去の見た目、音量の違い。
+**未確認**: デモ sample_cpp5 が線の途切れやセンサーの応答なしで止まること、`ColorSensor` の `calibrate()`（C 言語 API では確認済み）・`study()`・照明の命令・`EReportMode::CHANGE`、S1・S2 のサーボ、ストールしたときの `isStalled()`、`hold()` の保つ力、画面の向きの変更・1 画素の点灯・消去の見た目、音量の違い。

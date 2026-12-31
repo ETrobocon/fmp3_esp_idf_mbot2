@@ -1542,3 +1542,23 @@ C 言語 API の上に、spike-rt の LEGO SPIKE 用 C++ API（`libcpp/spike`）
   約 143 万回のうち 125 万回で飛んだ。
 - C++ API は `fch_hrt()` から自分で時刻を作って避けた（同じ条件で 0 回）。**カーネル移植部は直していない**ので、
   2 コア構成で `get_tim()` を使うほかのアプリでは起こりうる。同じ方式で時刻を合わせる ESP32-S3 は確かめていない。
+
+### mBot2 のライントレースのデモ sample_cpp5（CyberPi、2026-12-31 追記）— 実機動作（1 台）
+
+spike-rt の LEGO SPIKE 用サンプル [sample_cpp5](https://github.com/ETrobocon/spike-rt-RasPike-ART/tree/main/sdk/workspace/sample_cpp5)を、
+C++ API で移植した（`esp/demo_cyberpi/app/sample_cpp5/`、preset `seam-lx6-cyberpi-sample_cpp5`、2 コア。MIT ライセンス）。
+動かし方と元との違いは `docs/cyberpi-cpp-api.md`。
+
+- 線の追い方は元のもの（1 個のセンサーの反射光としきい値）をやめ、上のライントレース走行と同じ `line_follow.c` にした。周期は 20ms。
+- 警告 0 でビルドでき、左右の速度の向きと、自分で止まる条件をホスト単体テストで確かめた。
+- **実機**（目視）で、線を追う走行、ジョイスティックでの停止、走行中に持ち上げたときの自動停止、止まった後の再開を確かめた。
+  コースの形と走行時間は控えていない。線の途切れとセンサーの応答なしによる停止は、実機では個別に確かめていない。
+- ビルドの手順を `docs/cyberpi-api.md` にまとめ、macOS（CMake 4.0.3 と 4.5.1）で、ブートローダーとアプリのビルド、自分のアプリの追加（C と C++）を試した。
+  道具を新しく入れる手順は、macOS ではすでに入っている環境なので試していない。
+- Linux では、Ubuntu 24.04（arm64、仮想環境）で、道具の導入からブートローダーとアプリ（`-api`・`-cpp` と、このデモの前の版）のビルド、
+  ホスト単体テスト、doxygen まで通った。`seam-lx6-smp` は記録済みの golden（`c6eed445…`）と一致した。
+  **x86-64 の Linux でのビルドと、Linux からの書込みは試していない。**
+- macOS の成果物は golden と一致しない。リンクの順番を決める `ls` の並べ方が OS で違うためである。
+- 手順を試して見つけた、環境による失敗を 2 つ直した。どちらも成果物は変わらない（`seam-s3-smp`・`seam-lx6-smp` と CyberPi の 5 構成で比較）。
+  - 最終リンクの前に `libfmp3.a` を展開するとき、ホストの `ar` を使っていた。macOS の `ar` では失敗するので、ツールチェーンのものに替えた（`cmake/a1_xip_build.cmake`）。
+  - CMake 4.5 は `CMakePresets.json` の `//` コメントを拒む。コメントを `docs/cmake-presets.md` へ移した。

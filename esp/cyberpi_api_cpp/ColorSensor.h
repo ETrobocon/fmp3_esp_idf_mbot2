@@ -175,8 +175,8 @@ public:
 	/** \~english  @brief Item sent automatically (not in the SPIKE API).
 	 *  \~japanese @brief 自動で送らせる項目（SPIKE の API には無い） */
 	enum class EReport {
-		/** \~english  @brief All items of #Values.
-		 *  \~japanese @brief #Values の全項目 */
+		/** \~english  @brief All items of ColorSensor::Values.
+		 *  \~japanese @brief ColorSensor::Values の全項目 */
 		VALUES,
 		/** \~english  @brief Color.
 		 *  \~japanese @brief 色 */

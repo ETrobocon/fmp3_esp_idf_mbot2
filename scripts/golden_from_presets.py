@@ -67,7 +67,7 @@ NO_ABS_MARKER_RE = re.compile(r'GOLDEN_STATUS=NO_ABSOLUTE_GOLDEN')
 
 
 def strip_jsonc(text):
-    """CMakePresets.json は `//` コメントを含む（cmake は許容する）。
+    """CMakePresets.json の `//` コメントを剥がす（今は無い。cmake 4.5 が拒むため）。
     文字列リテラルの中の `//` を消さないよう状態機械で剥がす。"""
     out = []
     i, n = 0, len(text)

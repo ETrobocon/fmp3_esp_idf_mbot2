@@ -23,6 +23,7 @@ extern ER		slp_tsk(void);
 extern ER		wup_tsk(ID tskid);
 extern ER		act_tsk(ID tskid);
 extern ER		ext_ker(void);
+extern ER		ext_tsk(void);
 extern HRTCNT	fch_hrt(void);
 
 #endif /* CPP_HOST_KERNEL_H */

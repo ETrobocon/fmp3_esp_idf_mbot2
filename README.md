@@ -63,7 +63,8 @@ shim（`esp/shim/`）はアーキテクチャに依存せず、Xtensa と RISC-V
 | CyberPi 内蔵のモーションセンサー | 実機動作 | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、加速度・角速度の向き、前後左右の傾き、水平に 90° 回したときの角度を確認 |
 | CyberPi 内蔵の光センサー | 実機動作 | LX6（CyberPi、`seam-lx6-cyberpi-motor`）。1 台で、手で覆うと 0、部屋の明かりで約 20〜65、スマートフォンのライトで 4094 になることを確認（照度への換算はしない） |
 | CyberPi + mBot2 の C 言語 API | 実機動作（一部） | LX6（`seam-lx6-cyberpi-api`、2 コア）。解析した命令をすべて関数にし、送るバイト列か応答の読み方をホスト単体テストで確認。実機では 1 台で、値の読出し、車輪を浮かせた走行とモータの命令、サーボの指令、値の自動送信、CyberPi 本体の機能まで。関数ごとの確認範囲は `docs/cyberpi-api.md` |
-| CyberPi + mBot2 の C++ API（LEGO SPIKE の API に似せたもの） | 実機動作（一部） | LX6（`seam-lx6-cyberpi-cpp`、2 コア）。1 台で、値の読出し、車輪を浮かせたモータの指令、サーボ（S3・S4）、画面・LED・音・ボタン・方位角、2 つのプロセッサから同時に使うことまで。床の上での走行は未確認。計算と符号はホスト単体テストで確認。使い方は `docs/cyberpi-cpp-api.md` |
+| CyberPi + mBot2 の C++ API（LEGO SPIKE の API に似せたもの） | 実機動作（一部） | LX6（`seam-lx6-cyberpi-cpp`、2 コア）。1 台で、値の読出し、車輪を浮かせたモータの指令、サーボ（S3・S4）、画面・LED・音・ボタン・方位角、2 つのプロセッサから同時に使うこと、床の上での走行（下の sample_cpp5）まで。計算と符号はホスト単体テストで確認。使い方は `docs/cyberpi-cpp-api.md` |
+| mBot2 のライントレースのデモ（spike-rt の sample_cpp5 を移植） | 実機動作 | LX6（`seam-lx6-cyberpi-sample_cpp5`、2 コア）。C++ API を使う。線の追い方は `line_follow.c` と同じ。1 台で、線を追う走行、ボタンでの停止、持ち上げたときの自動停止、止まった後の再開を確認。動かし方は `docs/cyberpi-cpp-api.md` |
 | CyberPi 内蔵のスピーカーとマイク | 実機動作 | LX6（`seam-lx6-cyberpi-audio`、2 コア）。1 台で、500〜3000Hz の音を鳴らしてマイクで検出。2 秒の録音と再生も動作（音質は未評価） |
 
 ### SMP について（過大に読まないための但し書き）
@@ -157,6 +158,8 @@ cmake --preset seam-s3-wifi && cmake --build --preset seam-s3-wifi
 場合のみ**、`esp/boot/wifi_credentials.sh.example` を `wifi_credentials.sh`
 へ写して自分の値を入れ（このファイルは git 管理外）、
 `-DA1_LIVE_CREDS=ON` を付けてビルドする——このときバイナリは golden ではなくなる。
+
+CyberPi + mBot2 のアプリは、道具の準備から書込みまでを `docs/cyberpi-api.md` の「ビルドと書込み」にまとめてある（macOS と Linux）。
 
 実機へ焼くときは、bootloader と partition-table を `esp/boot/build_seam_*_bootloader_*.sh`
 で先に建てる。bootloader の書込み位置はチップで違う（S3/C6/C3 は 0x0、LX6 は 0x1000、
